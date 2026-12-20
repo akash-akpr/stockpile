@@ -262,10 +262,18 @@ let S=fresh(),timer=null,left=SECS,shown=START,raf=null,tickT=null;
 let AC=null,SND=true;try{SND=localStorage.getItem('hr_sound')!=='off'}catch(e){}
 function snd(){const b=$('snd');b.textContent='Sound '+(SND?'on':'off');b.setAttribute('aria-pressed',SND)}
 $('snd').onclick=()=>{SND=!SND;try{localStorage.setItem('hr_sound',SND?'on':'off')}catch(e){}snd();if(SND)sfx('info')};snd();
-// Usage events (see CLAUDE.md): anonymous counts sent to our own /api/event, from the live site only.
-// No cookies, no ID, nothing typed. A failed send is ignored. dev.html and local copies send nothing.
+// Usage events (see CLAUDE.md): sent to our own /api/event, from the live site only.
+// Every event carries a random player ID (u: made on first send, kept in localStorage, no cookie)
+// and a random ID for the current game (gm). Guesses are sent as typed, trimmed to 40 characters.
+// A failed send is ignored. dev.html and local copies send nothing and store no ID.
 const LIVE=location.hostname==='stockpilegame.app';
-function ev(t,o){if(!LIVE)return;try{navigator.sendBeacon('/api/event',JSON.stringify({t,day:DAY,per:PER,...o}))}catch(e){}}
+const rid=()=>{const a=new Uint8Array(8);crypto.getRandomValues(a);return [...a].map(b=>b.toString(16).padStart(2,'0')).join('')};
+let PLAYER='',GAME='';
+function ev(t,o){if(!LIVE)return;
+  try{if(!PLAYER){PLAYER=localStorage.getItem('hr_uid')||'';if(!/^[0-9a-f]{16}$/.test(PLAYER)){PLAYER=rid();localStorage.setItem('hr_uid',PLAYER)}}}catch(e){PLAYER=PLAYER||rid()}
+  try{navigator.sendBeacon('/api/event',JSON.stringify({t,u:PLAYER,gm:GAME,day:DAY,per:PER,...o}))}catch(e){}}
+// One guess: what was typed, what happened (res), the ticker it matched, and seconds into the round.
+function gev(res,q,tk){const P=PROMPTS[S.i];ev('guess',{r:S.i+1,cat:P&&P.id,q:String(q||'').trim().slice(0,40),res,tk:tk||'',s:Math.round(SECS-left)})}
 // Days played in the last 7, counted on this device only, so returns can be measured without an ID.
 function d7(){try{const t=dayNum(DAY),ds=(JSON.parse(localStorage.getItem('hr_days')||'[]')).filter(d=>typeof d==='string'&&t-dayNum(d)<7&&t>=dayNum(d));
   if(!ds.includes(DAY))ds.push(DAY);localStorage.setItem('hr_days',JSON.stringify(ds));return ds.length}catch(e){return 0}}
@@ -405,7 +413,7 @@ function intro(){
   pick('modes',k=>{MODE=k});pick('pers',k=>{VPER=k});
   // Today's Daily already finished: the button reopens that result instead of starting over.
   $('go').onclick=()=>{if(!V&&doneToday()&&loadRun()){shown=S.bank;$('bank').textContent=fmt(S.bank);end(true);return}
-    begin();S.phase='play';ev('start',{d7:d7()});play()};}
+    begin();S.phase='play';GAME=LIVE?rid():'';ev('start',{d7:d7()});play()};}
 
 function play(){
   const p=PROMPTS[S.i];S.picks[S.i]=S.picks[S.i]||[];S.amt[S.i]=S.amt[S.i]||[];S.at[S.i]=S.at[S.i]||[];left=SECS;scene(COL[S.i%COL.length]);
@@ -425,21 +433,21 @@ function play(){
 function submit(){
   const inp=$('q'),raw=inp.value,ask=ASK;ASK=null;
   // Enter on an empty box confirms a "Did you mean…?" from the last guess.
-  if(!raw.trim()){if(ask&&ask.r===S.i&&left>0)take(ask.i);return}
+  if(!raw.trim()){if(ask&&ask.r===S.i&&left>0){gev('confirm','',PROMPTS[S.i].items[ask.i][0]);take(ask.i)}return}
   const r=match(raw),m=$('msg'),P=PROMPTS[S.i];inp.value='';m.className='msg';
   const bad=t=>{sfx('miss');m.textContent=t;inp.classList.remove('bad');void inp.offsetWidth;inp.classList.add('bad')};
   const info=t=>{sfx('info');m.textContent=t;m.className='msg info'};
   // Letter rounds: what you type has to start with the letter, so a ticker like PEP can't score in "Starts with C".
-  if(P.letter&&!norm(raw).startsWith(P.letter.toLowerCase()))return bad(`This round it has to start with ${P.letter}`);
-  if(!r)return bad(`“${raw.trim().slice(0,30)}” isn't on our list for this round`);
-  if(r.ns!==undefined)return info(`${P.no_stock[r.ns]} isn't a US-listed stock, so it can't count`);
-  const i=r.i;if(i>=P.items.length)return info(goneMsg(P.gone[i-P.items.length],P));
+  if(P.letter&&!norm(raw).startsWith(P.letter.toLowerCase()))return gev('letter',raw),bad(`This round it has to start with ${P.letter}`);
+  if(!r)return gev('miss',raw),bad(`“${raw.trim().slice(0,30)}” isn't on our list for this round`);
+  if(r.ns!==undefined)return gev('nostock',raw),info(`${P.no_stock[r.ns]} isn't a US-listed stock, so it can't count`);
+  const i=r.i;if(i>=P.items.length)return gev('gone',raw),info(goneMsg(P.gone[i-P.items.length],P));
   const it=P.items[i];
-  if(S.picks[S.i].includes(i))return bad(`You already have ${it[1]}`);
-  if(r.ask){sfx('info');ASK={i,r:S.i};m.className='msg info';
+  if(S.picks[S.i].includes(i))return gev('dup',raw,it[0]),bad(`You already have ${it[1]}`);
+  if(r.ask){gev('ask',raw,it[0]);sfx('info');ASK={i,r:S.i};m.className='msg info';
     m.innerHTML=`Did you mean <button type="button" class="ask">${esc(it[1])}</button>? Tap it or press Enter to count it.`;
-    const b=m.querySelector('.ask');b.onpointerdown=e=>e.preventDefault();b.onclick=()=>{ASK=null;take(i);inp.focus()};return}
-  take(i);
+    const b=m.querySelector('.ask');b.onpointerdown=e=>e.preventDefault();b.onclick=()=>{ASK=null;gev('confirm','',it[0]);take(i);inp.focus()};return}
+  gev('hit',raw,it[0]);take(i);
 }
 // Score company i of this round.
 function take(i){
