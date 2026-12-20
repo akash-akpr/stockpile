@@ -42,7 +42,7 @@ All five "Now" items from the 2026-12-17 review, in one PR.
 
 ## Next: fair days and fair scoring
 
-### Freeze the daily schedule *(Next)*
+### Freeze the daily schedule *(In review)*
 
 - **Why:** the daily set is computed from the category pool, so adding a
   category reshuffles every day, including today. In the review's test,
@@ -56,6 +56,12 @@ All five "Now" items from the 2026-12-17 review, in one PR.
 - **Effort:** medium. **Who:** builder, market-data.
 - **Measure:** adding a category leaves today and all already-scheduled
   days unchanged (a test checks this).
+- **Built:** `scripts/schedule.py` writes `config/schedule.json` 90 days
+  ahead with the page's exact old rotation (all 110 days from 2026-12-01
+  match what players saw). The page and `tests/play.cjs` read it from the
+  data. `schedule.py check` in CI fails if a scheduled day changes, under
+  30 days are left, or a future day names a removed category (`repair`
+  swaps those). The monthly refresh extends it.
 - **Related:** "Keep the answer key out of the page" (the frozen schedule
   is also what lets a server hand out one day at a time).
 

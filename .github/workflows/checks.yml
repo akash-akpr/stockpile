@@ -1,10 +1,12 @@
 # Automatic checks on every PR and every push to main. No secrets or AI agents:
 #   1. shrink guard: the answer key didn't lose 5%+ of its answers against the base
 #      (add the `allow-shrink` label to a PR that removes categories on purpose)
-#   2. category validator, config checks only (data/raw/ prices aren't in git)
-#   3. dist/index.html and dist/dev.html are what `make page` builds from src/ and
+#   2. daily schedule: no day already in the base branch's config/schedule.json changed,
+#      at least 30 days are left, and scheduled days name existing categories
+#   3. category validator, config checks only (data/raw/ prices aren't in git)
+#   4. dist/index.html and dist/dev.html are what `make page` builds from src/ and
 #      data/prompts.json (nobody hand-edited them or forgot to rebuild)
-#   4. the headless play test, tests/play.cjs
+#   5. the headless play test, tests/play.cjs
 # Make the "checks" job a required status check on main (Settings > Branches).
 # Note: PRs opened by the monthly refresh use GITHUB_TOKEN, which doesn't start
 # other workflows; that workflow runs the play test itself.
@@ -51,6 +53,17 @@ jobs:
           fi
           git show "$BASE:data/prompts.json" > /tmp/base-prompts.json
           python3 scripts/build_data.py --check /tmp/base-prompts.json data/prompts.json
+
+      - name: Daily schedule
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$BASE" ] && git cat-file -e "$BASE:config/schedule.json" 2>/dev/null; then
+            git show "$BASE:config/schedule.json" > /tmp/base-schedule.json
+            python3 scripts/schedule.py check --base /tmp/base-schedule.json
+          else
+            python3 scripts/schedule.py check
+          fi
 
       - name: Validate categories (config only)
         run: python3 scripts/validate_categories.py --no-prices
