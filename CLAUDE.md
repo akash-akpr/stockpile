@@ -29,6 +29,10 @@ Ask the user before republishing the live game or changing scoring rules.
 ## Conventions
 
 - `make` rebuilds data/prompts.json and dist/index.html. Never hand-edit those two.
+  dist/ isn't in git (CI builds it). The prices behind data/prompts.json are
+  pinned in data/prices.lock.json: `make prices-pull` fetches them into
+  data/raw/; after downloading new prices, `make snapshot` and commit the lock
+  (docs/development.md "Price snapshot").
 - The page stays one self-contained HTML file: no external scripts, fonts,
   trackers or third-party requests. One exception: pseudonymous game events sent
   with `navigator.sendBeacon` to our own `/api/event`, only when
@@ -56,10 +60,10 @@ Ask the user before republishing the live game or changing scoring rules.
   and got PASS / APPROVE, or it's a small change that only needs tester PASS
   (copy, one-line CSS, an alias, docs, agent instructions). The label costs
   API usage, so don't spend it twice.
-- `.github/workflows/pages.yml` publishes dist/index.html to GitHub Pages on merge;
+- `.github/workflows/pages.yml` builds dist/index.html and publishes it to GitHub Pages on merge;
   `.github/workflows/monthly-refresh.yml` opens a price-refresh PR on the 1st of each
   month (see docs/development.md "Hosting and monthly refresh"). Merging either kind of PR that
-  changes dist/index.html republishes the live game.
+  changes src/, data/prompts.json or scripts/build_page.py republishes the live game.
 - Tests: `tests/play.cjs` plays the whole game headless (about 30 seconds).
   Run it; don't write a new test script each time.
 - Don't read data/raw/ (big price files), dist/index.html (generated; read

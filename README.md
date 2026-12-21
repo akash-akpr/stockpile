@@ -33,7 +33,7 @@ No sign-up, no ads, no app. One HTML page, prices built in.
 Prices are adjusted daily closes (splits and dividends included), refreshed every month. The whole game is a single self-contained HTML file built by a few dependency-free Python scripts:
 
 ```sh
-make prices   # download price history
+make prices-pull  # fetch the pinned price snapshot (or `make prices` to download from Yahoo)
 make          # build the answer key and dist/index.html
 make dev      # serve it locally with a dev panel
 ```

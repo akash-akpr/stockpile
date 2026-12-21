@@ -4,9 +4,12 @@
 #   2. daily schedule: no day already in the base branch's config/schedule.json changed,
 #      at least 30 days are left, and scheduled days name existing categories
 #   3. category validator, config checks only (data/raw/ prices aren't in git)
-#   4. dist/index.html and dist/dev.html are what `make page` builds from src/ and
-#      data/prompts.json (nobody hand-edited them or forgot to rebuild)
-#   5. the headless play test, tests/play.cjs
+#   4. the answer key: data/prompts.json is what build_data.py makes from the pinned
+#      price snapshot (data/prices.lock.json), plus the full validator on those prices.
+#      Needs the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets (R2 read); without
+#      it, or before the first snapshot is pinned, the step says so and is skipped.
+#   5. builds dist/ from src/ and data/prompts.json (dist/ isn't in git) and plays it
+#      headless with tests/play.cjs
 # Make the "checks" job a required status check on main (Settings > Branches).
 # Note: PRs opened by the monthly refresh use GITHUB_TOKEN, which doesn't start
 # other workflows; that workflow runs the play test itself.
@@ -68,13 +71,29 @@ jobs:
       - name: Validate categories (config only)
         run: python3 scripts/validate_categories.py --no-prices
 
-      - name: Built page matches the source
+      - name: Answer key matches the price snapshot
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          python3 scripts/build_page.py
-          git diff --stat --exit-code -- dist/ || {
-            echo "::error::dist/ is out of date. Run \`make page\` (or \`make\`) and commit dist/."
+          if [ ! -f data/prices.lock.json ]; then
+            echo "::notice::No price snapshot pinned yet (data/prices.lock.json); skipping."
+            exit 0
+          fi
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::notice::No CLOUDFLARE_API_TOKEN secret (forks don't get it); skipping the answer key check."
+            exit 0
+          fi
+          python3 scripts/prices_snapshot.py pull
+          python3 scripts/validate_categories.py
+          python3 scripts/build_data.py --allow-shrink
+          git diff --stat --exit-code -- data/prompts.json || {
+            echo "::error::data/prompts.json isn't what the pinned prices build. Run \`make prices-pull\` then \`make\`, or after downloading new prices \`make snapshot\` and commit data/prices.lock.json."
             exit 1
           }
+
+      - name: Build the page
+        run: python3 scripts/build_page.py
 
       - name: Install Playwright outside the repo
         run: |

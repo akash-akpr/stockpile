@@ -3,13 +3,17 @@
 #      (the "Last 12 months" window ends on that day; Vault years roll in each January)
 #   2. downloads every ticker's prices from Yahoo, then validates and rebuilds the page
 #   3. plays the new page headless with tests/play.cjs
-#   4. opens a PR with the new periods.json, prompts.json and dist/ pages
+#   4. packs the new prices into a snapshot and uploads it to the R2 bucket stockpile-data
+#      (scripts/prices_snapshot.py), so the build can be repeated and checked
+#   5. opens a PR with the new periods.json, prompts.json and prices.lock.json
+#      (dist/ isn't in git; pages.yml builds it on merge)
 # Merging that PR updates the live site through pages.yml. The job still opens the PR
 # when the validator or the play test fails, so you can see what broke, but the job is
 # marked failed and the PR body says FAIL: fix it on the PR branch or close it.
 #
 # One-time setup: Settings > Actions > General > Workflow permissions >
-# tick "Allow GitHub Actions to create and approve pull requests".
+# tick "Allow GitHub Actions to create and approve pull requests". And the secrets
+# CLOUDFLARE_API_TOKEN (R2 read and write on the stockpile-data bucket) and CLOUDFLARE_ACCOUNT_ID.
 
 name: Monthly price refresh
 
@@ -80,6 +84,18 @@ jobs:
           sleep 1
           node tests/play.cjs 2>&1 | tee /tmp/play.txt
 
+      - name: Store the price snapshot
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::warning::No CLOUDFLARE_API_TOKEN secret: the new prices aren't stored as a snapshot. See docs/development.md \"Price snapshot\"."
+            exit 0
+          fi
+          python3 scripts/prices_snapshot.py pack
+          python3 scripts/prices_snapshot.py push
+
       - name: Compare balance with the previous build
         continue-on-error: true
         run: |
@@ -103,7 +119,7 @@ jobs:
           VALIDATE: ${{ steps.validate.outcome }}
           PLAY: ${{ steps.play.outcome }}
         run: |
-          if git diff --quiet -- config/periods.json config/schedule.json data/prompts.json dist/; then
+          if git diff --quiet -- config/periods.json config/schedule.json data/prompts.json; then
             echo "Nothing changed; no PR."
             exit 0
           fi
@@ -112,7 +128,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
-          git add config/periods.json config/schedule.json data/prompts.json dist/index.html dist/dev.html
+          git add config/periods.json config/schedule.json data/prompts.json data/prices.lock.json
           git commit -m "Monthly price refresh: prices through ${through}"
           git push origin "$branch"
           verdict() { [ "$1" = success ] && echo PASS || echo FAIL; }
@@ -135,6 +151,8 @@ jobs:
             echo; echo '```'; tail -n 40 /tmp/play.txt 2>/dev/null; echo '```'; echo "</details>"
             echo
             echo "Full reports, balance comparison and screenshots: the \"refresh-reports\" artifact of [this run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})."
+            echo
+            echo "Prices are pinned in \`data/prices.lock.json\`; \`make prices-pull\` fetches the same snapshot."
             echo
             echo "Merging this PR publishes the refreshed game to GitHub Pages."
           } > /tmp/body.md

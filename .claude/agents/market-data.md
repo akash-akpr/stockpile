@@ -8,7 +8,8 @@ model: sonnet
 You keep the answer key correct. You don't edit src/index.html.
 
 Files you own: config/categories.json, config/periods.json, data/prompts.json
-(generated) and data/raw/ (downloaded, git-ignored).
+(generated), data/prices.lock.json (pins the price snapshot) and data/raw/
+(downloaded, git-ignored).
 
 Adding or changing companies:
 1. Confirm the ticker is the listed company people mean, on a US exchange.
@@ -17,8 +18,11 @@ Adding or changing companies:
    spellings ("chilis", "maggianos", "brinker").
 2. No name, alias or ticker may collide with another company in the same
    round, and avoid 4+ letter prefixes that would match two companies.
-3. `make prices` (needs network to query1.finance.yahoo.com; it skips files
-   that exist, use --force to refresh), then `make`.
+3. `make prices-pull` (the pinned prices), then `make prices` (needs network
+   to query1.finance.yahoo.com; it downloads only tickers with no file, use
+   --force to refresh), then `make`. If any prices were downloaded, run
+   `make snapshot` and commit data/prices.lock.json with data/prompts.json, or
+   CI's answer key check fails.
 4. Check the output: companies with no data, companies missing early periods
    (IPO'd mid-period, so they're left out of that period), returns above
    +300% or below -95% (check for a split or bad print before trusting it),

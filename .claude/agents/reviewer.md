@@ -17,7 +17,9 @@ Check:
   timer and period switching.
 - Data and scripts: the return and leverage formulas match docs/development.md; the
   `/*__DATA__*/null` marker is still there exactly once; generated files
-  (data/prompts.json, dist/index.html) were rebuilt, not hand-edited.
+  (data/prompts.json) were rebuilt, not hand-edited; dist/ stays out of git;
+  if data/prompts.json changed because prices changed, data/prices.lock.json
+  changed with it.
 - Page safety: text from data or input goes through esc(); no innerHTML with
   raw input; no external scripts, trackers or third-party requests; nothing
   secret committed (data/raw/ stays git-ignored). The one allowed call is

@@ -15,29 +15,33 @@ There are two modes. **Daily**: everyone gets the same 5 categories each day, wi
 | `scripts/letters.py` | Fills letter categories ("Starts with C"): a category with a `letter` field lists no companies; the build adds every ticker in the pool whose company name or one of its brands starts with that letter, named like "Cheetos (PepsiCo)", plus the pool's no-stock brands with that letter. Used by `build_data.py` and `validate_categories.py`. Parent names come from the display names, with a short override list (`PARENT`) where that picks a brand. |
 | `scripts/fetch_prices.py` | Downloads daily prices from Yahoo Finance into `data/raw/` (git-ignored). |
 | `scripts/schedule.py` | Extends (`extend`), repairs (`repair`) and checks (`check`) `config/schedule.json`. |
+| `scripts/prices_snapshot.py` | Packs `data/raw/` into a reproducible snapshot, uploads it and pins it in `data/prices.lock.json`, or pulls the pinned one back (see [Price snapshot](#price-snapshot)). |
+| `data/prices.lock.json` | Which price snapshot `data/prompts.json` was built from: bucket, key, sha256, ticker count. Written by `prices_snapshot.py pack`. |
 | `scripts/build_data.py` | Computes each ticker's return and leverage per period into `data/prompts.json`, plus a 32-point price path per ticker and period for the chart drawn on each guess. |
 | `src/dev.js` | Dev tools, pasted into `dist/dev.html` only (see [Dev build](#dev-build)). |
 | `scripts/build_page.py` | Inlines the data into the page and writes `dist/index.html` and `dist/dev.html`. |
 | `scripts/validate_categories.py` | Checks the category config against downloaded prices: dead or delisted tickers, names or aliases that mean two companies in one round, and thin rounds. `--names` lists every ticker with Yahoo's name for it; `--no-prices` runs only the checks that don't need `data/raw/` (as CI does). Run after `make prices`; exits 1 on any FAIL. |
 | `scripts/analysis/balance.py` | Flags thin or lopsided rounds per category and period in `data/prompts.json` and compares returns and leverage with an older build. Run from the repo root after `make` (see below). |
 | `reports/balance/` | Saved balance reports. |
-| `dist/index.html` | The built, self-contained game. Open it in a browser or host it anywhere. |
+| `dist/index.html` | The built, self-contained game (not in git: `make` writes it, CI builds it). Open it in a browser or host it anywhere. |
 | `dist/dev.html` | The same game plus a dev panel. Not for players. |
-| `.github/workflows/checks.yml` | On every PR and push to main: the shrink guard against the base branch, the validator (`--no-prices`), a check that `dist/` matches `make page`, and `tests/play.cjs`. No secrets needed. |
-| `.github/workflows/pages.yml` | Runs `checks.yml`, then publishes `dist/index.html` (only) to GitHub Pages when it changes on main. |
-| `.github/workflows/monthly-refresh.yml` | On the 1st of each month: rolls the periods, downloads prices, validates, rebuilds, plays the page and opens a PR. |
+| `.github/workflows/checks.yml` | On every PR and push to main: the shrink guard against the base branch, the validator (`--no-prices`), the answer key against the pinned price snapshot (with the full validator; needs the Cloudflare R2 secrets), the page build and `tests/play.cjs`. |
+| `.github/workflows/pages.yml` | Runs `checks.yml`, then builds and publishes `dist/index.html` (only) to GitHub Pages when `src/`, `data/prompts.json` or `scripts/build_page.py` changes on main. |
+| `.github/workflows/monthly-refresh.yml` | On the 1st of each month: rolls the periods, downloads prices, validates, rebuilds, plays the page, stores a new price snapshot and opens a PR. |
 
 ## Build
 
 Needs Python 3.9 or later and no packages.
 
 ```sh
-make prices   # download price history (skips tickers already downloaded)
+make prices-pull  # fetch the pinned price snapshot into data/raw/ (needs `npx wrangler login` once)
+make prices   # download price history from Yahoo (skips tickers already downloaded)
 make          # build data/prompts.json and dist/index.html (and dist/dev.html)
+make snapshot # after downloading prices: pack and upload them, repoint data/prices.lock.json
 make dev      # rebuild the page, serve it locally and open dist/dev.html
 ```
 
-To add a company or category, add it to `config/categories.json`, run `make prices`, then `python3 scripts/validate_categories.py --names` (fix every FAIL and check the names), then `make`. To add a period, add it to `config/periods.json` (widen `--start`/`--end` in `fetch_prices.py` if needed) and run `make`.
+To add a company or category, add it to `config/categories.json`, run `make prices-pull` and `make prices`, then `python3 scripts/validate_categories.py --names` (fix every FAIL and check the names), then `make` and `make snapshot`, and commit `data/prices.lock.json` with `data/prompts.json`. To add a period, add it to `config/periods.json` (widen `--start`/`--end` in `fetch_prices.py` if needed) and run `make`.
 
 `build_data.py` refuses to write `data/prompts.json` if the answer count falls below 95% of the committed one (or to 0), which is what happens when `data/raw/` is empty, for example on a fresh clone. It lists the categories that lost answers and exits 1. Pass `--allow-shrink` when the drop is on purpose; on a PR, add the `allow-shrink` label so CI's guard skips it.
 
@@ -50,11 +54,30 @@ python3 scripts/analysis/balance.py /tmp/old.json
 
 ## Hosting and monthly refresh
 
-The live game is `dist/index.html` on GitHub Pages. `pages.yml` deploys it whenever a merge to main changes it (or from the Actions tab: "Deploy to GitHub Pages" > Run workflow). `dist/dev.html` is never deployed.
+The live game is `dist/index.html` on GitHub Pages. `dist/` isn't in git: `pages.yml` builds it from `src/` and `data/prompts.json` and deploys it whenever a merge to main changes one of them or `scripts/build_page.py` (or from the Actions tab: "Deploy to GitHub Pages" > Run workflow). `dist/dev.html` is never deployed.
 
-Prices are baked into the page, so `monthly-refresh.yml` runs at 14:00 UTC on the 1st of every month. It runs `scripts/roll_periods.py` ("Last 12 months" ends yesterday; each January the finished year joins the Vault, the oldest Vault year drops off and the 5-year window moves on), downloads every ticker, runs the validator, `make`, `tests/play.cjs` and the balance comparison, then opens a PR "Monthly price refresh: prices through …". Merging it updates the site. If the validator or the play test fails, the PR is still opened with the output, and the run is marked failed: fix the PR branch (often a delisted ticker to remove from `config/categories.json`) or close it. Run it early from the Actions tab: "Monthly price refresh" > Run workflow.
+Prices are baked into the page, so `monthly-refresh.yml` runs at 14:00 UTC on the 1st of every month. It runs `scripts/roll_periods.py` ("Last 12 months" ends yesterday; each January the finished year joins the Vault, the oldest Vault year drops off and the 5-year window moves on), downloads every ticker, runs the validator, `make`, `tests/play.cjs` and the balance comparison, stores the new prices as a snapshot (see [Price snapshot](#price-snapshot)), then opens a PR "Monthly price refresh: prices through …". Merging it updates the site. If the validator or the play test fails, the PR is still opened with the output, and the run is marked failed: fix the PR branch (often a delisted ticker to remove from `config/categories.json`) or close it. Run it early from the Actions tab: "Monthly price refresh" > Run workflow.
 
 One-time setup: Settings > Pages > Source "GitHub Actions"; Settings > Actions > General > tick "Allow GitHub Actions to create and approve pull requests". GitHub turns off scheduled workflows after 60 days with no commits, so merge the monthly PRs.
+
+## Price snapshot
+
+`data/raw/` holds Yahoo's raw prices (about 57 MB packed) and isn't in git. So that any build of `data/prompts.json` can be repeated, the prices it was built from are kept as one snapshot in our Cloudflare R2 bucket `stockpile-data` (key `prices/prices-<sha12>.tar.gz`), and `data/prices.lock.json` pins it by sha256. The bucket has no public access because the files are Yahoo's raw prices, which the page never ships (see the roadmap's "License and data terms").
+
+- `make prices-pull` downloads the pinned snapshot, checks its sha256 and unpacks it into `data/raw/`. It overwrites those tickers' files and leaves any others alone. In a fresh clone or a worktree, this is the first step before `make`.
+- `make snapshot` packs the files in `data/raw/` for every ticker in `config/categories.json`, writes `data/prices.lock.json` and uploads the snapshot. The tarball is byte-for-byte reproducible and its key is its hash, so the same prices always give the same key and an upload never replaces different content. Commit the lock with the `data/prompts.json` built from those prices.
+- `python3 scripts/prices_snapshot.py status` says whether `data/raw/` matches the lock.
+- Both use Wrangler (`wrangler r2 object get/put --remote`): locally your `npx wrangler login`, in CI the repo secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+- CI (`checks.yml`) pulls the pinned snapshot into an empty `data/raw/`, runs the full validator, rebuilds `data/prompts.json` and fails if it differs from the committed file. So a PR that changes the answer key must also change the lock, and the prices behind every live build stay on record. Without the secrets (PRs from forks), or before the first snapshot exists, the step says so and is skipped.
+- The monthly refresh downloads fresh prices, then packs and uploads a new snapshot and puts the new lock in its PR. If that PR is closed, its snapshot stays in the bucket unused (a few tens of MB; R2's free tier is 10 GB). If the upload fails (R2 down, token expired), the run fails and opens no PR, on purpose: a PR whose lock names a missing snapshot would fail the answer key check. Rerun it from the Actions tab.
+
+One-time setup:
+
+1. Turn on R2 in the Cloudflare dashboard (R2 Object Storage), then create the bucket: `npx wrangler r2 bucket create stockpile-data`.
+2. Pin the first snapshot from a full `data/raw/`: `make snapshot`, then commit `data/prices.lock.json`.
+3. Create a Cloudflare API token with "Workers R2 Storage: Edit" on this account, and add it to the GitHub repo as the Actions secret `CLOUDFLARE_API_TOKEN`, with the account ID as `CLOUDFLARE_ACCOUNT_ID`.
+
+To use another bucket, run `python3 scripts/prices_snapshot.py pack --bucket NAME` once. The lock remembers it.
 
 ## Dev build
 

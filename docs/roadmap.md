@@ -267,7 +267,7 @@ All five "Now" items from the 2026-12-17 review, in one PR.
   alert within the hour; tester confirms a run that fails a guard publishes
   nothing; game-balance reruns the spread check on a few daily snapshots.
 - **Related:** "Stop committing dist/; build it in CI from a price
-  snapshot" (this store is that snapshot), the monthly refresh, "Usage
+  snapshot" (PR #35 builds the snapshot part, in R2), the monthly refresh, "Usage
   analytics" (same Cloudflare account and Worker), and "Keep the answer key
   out of the page" (same R2 and Worker).
 
@@ -291,14 +291,31 @@ All five "Now" items from the 2026-12-17 review, in one PR.
 - **Related:** level (c) of "Keep the answer key out of the page" moves
   matching into the Worker, which is much easier from separate modules.
 
-### Stop committing dist/; build it in CI from a price snapshot
+### Stop committing dist/; build it in CI from a price snapshot *(In review, PR #35)*
 
 - **Why:** a bad download can currently replace good data in a committed
   build. Building in CI from a saved snapshot makes deploys reproducible.
-- **Scope:** keep a dated price snapshot (a release asset or a cached
-  artifact). Build `dist/index.html` in the deploy job, and stop tracking
-  it in git. The monthly refresh updates the snapshot through a PR.
-  If the hosted price store above is built, it is the snapshot.
+- **Built:**
+  - `scripts/prices_snapshot.py` packs `data/raw/` into a byte-for-byte
+    reproducible tarball (1,348 tickers, about 57 MB). It's stored in the
+    Cloudflare R2 bucket `stockpile-data` with no public access, because
+    it's Yahoo's raw prices (see "License and data terms"), and pinned by sha256 in the committed
+    `data/prices.lock.json`. `make prices-pull` and `make snapshot` wrap it.
+    Checked: a pulled snapshot rebuilds the committed `data/prompts.json`
+    byte for byte.
+  - `checks.yml` pulls the pinned snapshot, runs the full validator and
+    fails if `data/prompts.json` isn't what those prices build.
+  - `dist/` is no longer in git. `pages.yml` builds it in the deploy job
+    and deploys when `src/`, `data/prompts.json` or `scripts/build_page.py`
+    changes. The monthly refresh uploads a new snapshot and commits the lock
+    instead of `dist/`.
+  - **Set up 2026-12-20:** R2 on, bucket `stockpile-data` created, first
+    snapshot `prices-7592c9eb569c` pinned, and the `CLOUDFLARE_API_TOKEN` /
+    `CLOUDFLARE_ACCOUNT_ID` secrets added. CI's answer key check runs and
+    passes.
+  - **Relation to the hosted price store (Next):** this is the R2 store
+    half of that item (the user chose R2 on 2026-12-20). Incremental fetch
+    and the daily workflow are not built here.
 - **Effort:** medium. **Who:** builder, market-data.
 - **Depends on:** the build guard and CI items above.
 

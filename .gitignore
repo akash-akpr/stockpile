@@ -2,3 +2,5 @@ data/raw/
 __pycache__/
 .DS_Store
 .claude/worktrees/
+dist/
+data/prices-*.tar.gz
