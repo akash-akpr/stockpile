@@ -42,8 +42,9 @@ on:
 permissions:
   contents: read
 
+# Shared with the deploy's R2 upload (pages.yml), so the two never upload at once.
 concurrency:
-  group: daily-publish
+  group: puzzle-r2
   cancel-in-progress: false
 
 jobs:

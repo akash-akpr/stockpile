@@ -6,7 +6,10 @@ data/prompts.json, which the monthly refresh and category PRs keep up to date):
   - per category and period, the number of priced answers drops by at most max(2, 10%)
     (a Yahoo outage or a renamed ticker shows up here first);
   - across all categories, priced answers per period drop by at most 3%;
-  - every return is a finite number above -100%;
+  - every return is a finite number above -100%, and at most MAX_RET (MAX_RET_LONG for windows
+    over a year): a bad split or dividend adjustment from Yahoo shows up as an absurd gain;
+  - Vault returns (finished past years) move by at most VAULT_DRIFT from the baseline: a later
+    dividend adjustment scales a whole history and barely changes a past year's return;
   - config/schedule.json has at least MIN_DAYS scheduled days left after today (the monthly
     refresh extends it; if it stops, days run out and the page has nothing to fetch).
 
@@ -17,6 +20,9 @@ import argparse, datetime, json, math, pathlib, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MIN_DAYS = 14   # fail below this many days of schedule left
 WARN_DAYS = 45  # warn below this
+MAX_RET = 20.0  # +2,000% over a year or less: anything above is treated as bad data
+MAX_RET_LONG = 100.0  # +10,000% over a longer window (Celestica really did +3,563% over 2021-25)
+VAULT_DRIFT = 0.05  # 5 percentage points
 
 
 def counts(data):
@@ -55,6 +61,21 @@ def check(base, new, schedule, today):
            if not (isinstance(v[0], (int, float)) and math.isfinite(v[0]) and v[0] > -1)]
     if bad:
         fails.append(f"{len(bad)} impossible returns, e.g. {'; '.join(bad[:5])}")
+    days = lambda p: (datetime.date.fromisoformat(p["end"]) - datetime.date.fromisoformat(p["start"])).days
+    cap = {p["id"]: MAX_RET if days(p) <= 366 else MAX_RET_LONG for p in new["periods"]}
+    huge = [f"{c.get('id') or n} {it[0]} {k}={v[0]:+.0%}" for n, c in enumerate(new["prompts"]) for it in c["items"]
+            for k, v in it[3].items() if isinstance(v[0], (int, float)) and math.isfinite(v[0]) and v[0] > cap.get(k, MAX_RET)]
+    if huge:
+        fails.append(f"{len(huge)} returns above {MAX_RET:+.0%} in a year (or {MAX_RET_LONG:+.0%} over longer), e.g. {'; '.join(huge[:5])}")
+    vault = {p["id"] for p in new["periods"] if p.get("mode") == "vault"} & {p["id"] for p in base["periods"] if p.get("mode") == "vault"}
+    same = lambda d: {p["id"]: (p["start"], p["end"]) for p in d["periods"]}
+    vault = {k for k in vault if same(base)[k] == same(new)[k]}  # a window that moved isn't drift
+    old = {(c.get("id") or str(n), it[0], k): v[0] for n, c in enumerate(base["prompts"]) for it in c["items"] for k, v in it[3].items() if k in vault}
+    drift = [f"{cid} {t} {k}: {old[(cid, t, k)]:+.1%} -> {v[0]:+.1%}" for n, c in enumerate(new["prompts"]) for it in c["items"]
+             for k, v in it[3].items() for cid, t in [(c.get("id") or str(n), it[0])]
+             if (cid, t, k) in old and isinstance(v[0], (int, float)) and abs(v[0] - old[(cid, t, k)]) > VAULT_DRIFT]
+    if drift:
+        fails.append(f"{len(drift)} Vault returns moved more than {VAULT_DRIFT:.0%} points from main's, e.g. {'; '.join(drift[:5])}")
     days = sorted(schedule.get("days", schedule) if isinstance(schedule, dict) else [])
     left = sum(1 for d in days if d > today)
     if left < MIN_DAYS:

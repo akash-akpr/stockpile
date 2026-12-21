@@ -41,6 +41,10 @@ jobs:
   deploy:
     needs: checks
     runs-on: ubuntu-latest
+    # Shared with daily-publish.yml, so the two never upload puzzle files to R2 at once.
+    concurrency:
+      group: puzzle-r2
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
