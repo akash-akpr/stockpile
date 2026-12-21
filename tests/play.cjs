@@ -358,8 +358,8 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
   ok('public page: generic first words match the full key',JSON.stringify(exp[1])===JSON.stringify(pub.gen));
   await c.close()}
  // Worker down: the start button says so and stays usable; once it's back, the game starts. One fetch per day.
- {const c=await b.newContext({viewport:{width:1280,height:900}});const p=await c.newPage();await p.goto(URL);
-  DOWN=true;await p.click('#go');await p.waitForSelector('#lerr:not([hidden])',{timeout:5000}).catch(()=>{});
+ {const c=await b.newContext({viewport:{width:1280,height:900}});const p=await c.newPage();DOWN=true;await p.goto(URL);
+  await p.click('#go');await p.waitForSelector('#lerr:not([hidden])',{timeout:5000}).catch(()=>{});
   ok('worker down: "couldn\'t load" shown, button back and usable',await p.isVisible('#lerr')&&!(await p.isDisabled('#go'))&&(await p.textContent('#go')).includes('Start'),await p.textContent('#lerr'));
   ok('worker down: still on the start screen',await p.locator('#q').count()===0);
   DOWN=false;APICALLS=[];await p.click('#go');await p.waitForSelector('#q',{timeout:5000}).catch(()=>{});
@@ -391,6 +391,17 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
   const st={k:await p.textContent('#stage .k').catch(()=>'')};
   ok('loading: mode buttons locked while Start loads',locked);
   ok('loading: a mode tap mid-load doesn\'t change the run (Vault stays Vault)',/^Round 1 of 5 · Vault/.test(st.k.trim()),JSON.stringify(st));
+  await c.close()}
+ // After a monthly refresh, today's frozen day file still covers the old window: the date line and the rounds
+ // follow the file's own period, not the page's.
+ {const c=await b.newContext({viewport:{width:1280,height:900}});
+  await c.route(/\/api\/day\//,async r=>{const out=await puzzle.handle(new Request(r.request().url()),{KEYS});const j=JSON.parse(await out.text());
+   j.period={...j.period,start:'2025-11-01',end:'2026-10-31'};r.fulfill({status:200,headers:{'content-type':'application/json'},body:JSON.stringify(j)})});
+  const p=await c.newPage();await p.goto(URL);await p.waitForFunction(()=>/Nov/.test(document.querySelector('.k.day').textContent),null,{timeout:5000}).catch(()=>{});
+  const line=await p.textContent('.k.day');
+  ok('stale day file: date line shows the file\'s own window (Nov 2025 – Oct 2026)',/Nov[^–]*2025\s*–\s*Oct[^–]*2026/.test(line),line);
+  await p.click('#go');await p.waitForSelector('#q',{timeout:5000}).catch(()=>{});
+  ok('stale day file: the run starts',await p.locator('#q').count()===1);
   await c.close()}
  await b.close();
  const fails=res.filter(r=>r[0]==='FAIL').length,warns=res.filter(r=>r[0]==='WARN').length;

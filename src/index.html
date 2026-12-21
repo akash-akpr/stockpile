@@ -328,11 +328,18 @@ const DAYR={};
 // TURN counts the player's actions (mode or period pick, Start, Play again). A background restore of
 // today's saved run (startup) only takes effect if TURN hasn't moved since it began.
 let TURN=0;
-async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error(u+' '+r.status);const j=await r.json();
-  if(!j||!Array.isArray(j.rounds)||!j.rounds.length||!j.rounds.every(x=>x&&Array.isArray(x.items)&&Array.isArray(x.gone)))throw new Error(u+' bad data');return j}
+// A load error carries .net, so loadRun() passes it on (the caller says "couldn't load") instead of starting fresh.
+const NETERR=m=>Object.assign(new Error(m),{net:1});
+// Each response names its period with the dates its returns cover ({id,start,end,phrase,...}); a different
+// period id, or not ROUNDS rounds, is refused.
+async function getJSON(u,pid){let j;try{const r=await fetch(u);if(!r.ok)throw 0;j=await r.json()}catch(e){throw NETERR(u+' unreachable')}
+  if(!j||!Array.isArray(j.rounds)||j.rounds.length!==ROUNDS||!j.rounds.every(x=>x&&Array.isArray(x.items)&&Array.isArray(x.gone))||(j.period&&j.period.id!==pid))throw NETERR(u+' bad data');return j}
+// Today's rounds, fetched once (startup fetches them early for the date line and a saved run).
+const DAYP={};
+function getDay(d){return DAYR[d]?Promise.resolve(DAYR[d]):DAYP[d]||(DAYP[d]=getJSON('/api/day/'+d,DAILY.id).then(j=>DAYR[d]=j).finally(()=>{delete DAYP[d]}))}
 async function load(){if(FULL){begin();return}
-  if(MODE==='vault'){const j=await getJSON('/api/vault/'+encodeURIComponent(VPER));VSEED=j.seed>>>0;SET=[];setRounds(j.rounds,VPER);return}
-  const j=DAYR[DAY]||(DAYR[DAY]=await getJSON('/api/day/'+DAY));SET=[];setRounds(j.rounds,DAILY.id)}
+  if(MODE==='vault'){const j=await getJSON('/api/vault/'+encodeURIComponent(VPER),VPER);VSEED=j.seed>>>0;SET=[];setRounds(j.rounds,VPER,j.period);return}
+  const j=await getDay(DAY);SET=[];setRounds(j.rounds,DAILY.id,j.period)}
 // items: playable this period; gone: in the category but no prices for this period (kept so the name is recognised)
 // y names the period on its own ("2023", "Last 12 months"); yin names it inside a sentence ("the last 12 months").
 // cut(): categories SET cut to period k, the same shape the Worker serves (scripts/build_keys.py).
@@ -341,7 +348,9 @@ function cut(set,k){return set.map(n=>{const p=RAW[n];return {id:p.id||String(n)
     gone:p.items.filter(it=>!it[3][k]).map(it=>[it[0],it[1],it[2],it[5]||'',it[6]||0]),
     no_stock:p.no_stock||[]}})}
 function setPeriod(k){setRounds(cut(SET,k),k)}
-function setRounds(rounds,k){PER=k;const lab=PERIODS.find(x=>x[0]===k)[1],pd=DATA.periods.find(x=>x.id===k);
+// po: the period as the Worker served it. Its dates win over the page's own: a day file is frozen once
+// uploaded, so for a day or two after a monthly refresh it still covers the old 12-month window.
+function setRounds(rounds,k,po){PER=k;const pd={...DATA.periods.find(x=>x.id===k),...(po&&po.id===k?po:{})},lab=(PERIODS.find(x=>x[0]===k)||[k,pd.label||k])[1];
   PROMPTS=rounds.map(r=>({...r,y:lab,yin:pd.phrase||lab,start:pd.start,end:pd.end}));
   KEYS=PROMPTS.map(p=>[...p.items,...p.gone].map(it=>[...keys(it)]));TICK=PROMPTS.map(p=>[...p.items,...p.gone].map(it=>it[0]));
   NOSTOCK=PROMPTS.map(p=>p.no_stock.map(norm));CROWD=sim()}
@@ -408,6 +417,8 @@ function spark(it){const p=it[6];if(!p)return '';const [lo,hi,s]=p,v=[...s].map(
   v[0]=1;v[v.length-1]=1+it[3];const a=Math.min(.9,...v),b=Math.max(1.1,...v),X=i=>+(i/(v.length-1)*100).toFixed(1),Y=x=>+(3+(b-x)/(b-a)*30).toFixed(1),n=v.length-1;
   return `<svg class="spark" viewBox="0 0 100 36" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="100" y1="${Y(1)}" y2="${Y(1)}"/><polyline points="${v.map((x,i)=>X(i)+','+Y(x)).join(' ')}"/><line class="end" x1="${X(n)}" x2="${X(n)}" y1="${Y(v[n])}" y2="${Y(v[n])}"/></svg>`}
 const row=(it,v,mine,y,sp)=>(sp=sp&&it[6],`<div class="row${mine?' mine':''}${sp?' sp tr':''}">${mine?'<span class="vh">Your pick: </span>':''}<span class="tk">${esc(it[0])}</span><span>${nm(it)}<small>${chg(it[3])}${y?' in '+esc(y):''}${it[5]?' · stretch':''}</small></span>${sp?spark(it):''}<em class="${Math.round(v)>=0?'w':'l'}">${sfmt(v)}</em></div>`);
+// The Daily's date line: the dates of today's fetched rounds once they're in, else the page's own.
+function dayLine(){const d=(DAYR[DAY]&&DAYR[DAY].period)||DAILY;return `Today's set · ${esc(DAY)}<br>Returns ${esc(dfmt(d.start))} – ${esc(dfmt(d.end))}`}
 const dfmt=s=>new Date(s+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
 const radios=(id,lab,opts,cur)=>`<div class="per" id="${id}" role="radiogroup" aria-label="${lab}">${opts.map(([k,t])=>`<button role="radio" aria-checked="${k===cur}" data-k="${k}" class="${k===cur?'on':''}">${esc(t)}</button>`).join('')}</div>`;
 function intro(){
@@ -421,7 +432,7 @@ function intro(){
    <li><b>3</b><span>Lesser-known stocks get <strong>2× or 3×</strong> leverage. Big wins, bigger risks. You can lose at most $2,500 per name. Hit $0 and the run ends.</span></li></ol>
   ${V?`<p class="k">Returns for</p>${radios('pers','Returns for',VAULT.map(p=>[p.id,p.button]),VPER)}
   <p class="k day">5 random categories · new every run</p>`
-  :`<p class="k day">Today's set · ${esc(DAY)}<br>Returns ${esc(dfmt(DAILY.start))} – ${esc(dfmt(DAILY.end))}</p>`}
+  :`<p class="k day">${dayLine()}</p>`}
   <button class="p" id="go">${!V&&doneToday()?'View results':'Start with $10,000'}</button>
   <p class="note" id="lerr" role="alert" hidden>Couldn't load ${V?'the Vault':"today's set"}. Check your connection and try again.</p></div></div></div>`;
   const pick=(id,set)=>$(id)&&$(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{TURN++;set(b.dataset.k);intro();$(id).querySelector(`button[data-k="${b.dataset.k}"]`).focus()});
@@ -611,7 +622,7 @@ async function loadRun(){try{const o=JSON.parse(localStorage.getItem(SAVE)||'nul
   if(o.picks.length!==PROMPTS.length)return false;
   const picks=o.picks.map((p,k)=>(Array.isArray(p)?p:[]).map(t=>PROMPTS[k].items.findIndex(it=>it[0]===t)));
   if(picks.some((p,k)=>p.includes(-1)||p.length!==(o.amt[k]||[]).length))return false;
-  S={...fresh(),i:o.broke>=0?o.broke:PROMPTS.length-1,bank:o.bank,broke:o.broke,picks,amt:o.amt,at:o.at,phase:'end'};return true}catch(e){return false}}
+  S={...fresh(),i:o.broke>=0?o.broke:PROMPTS.length-1,bank:o.bank,broke:o.broke,picks,amt:o.amt,at:o.at,phase:'end'};return true}catch(e){if(e&&e.net)throw e;return false}}
 let CMP=null;
 // back: reopening today's saved Daily run (no finish event, no second score record).
 function end(back){
@@ -647,8 +658,10 @@ let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on'
 // anything meanwhile (TURN moved). The fetch is the only wait: loadRun() then finds the rounds cached and runs
 // with no gap a click could land in. Meanwhile the button reads "Loading…"; if the fetch fails it's usable again.
 intro();if(doneToday()){const t=TURN,g=$('go'),idle=()=>{if(g===$('go')&&t===TURN){g.disabled=false;g.textContent='View results'}};g.disabled=true;g.textContent='Loading…';
-  (FULL?Promise.resolve():getJSON('/api/day/'+DAY).then(j=>{DAYR[DAY]=DAYR[DAY]||j})).then(async()=>{
+  (FULL?Promise.resolve():getDay(DAY)).then(async()=>{
     if(t!==TURN)return;if(await loadRun()&&t===TURN){shown=S.bank;$('bank').textContent=fmt(S.bank);end(true)}else idle()}).catch(idle)}
+// Fetch today's rounds early so the date line shows the dates they really cover (see setRounds).
+else if(!FULL)getDay(DAY).then(()=>{const e=document.querySelector('.k.day');if(e&&MODE==='daily')e.innerHTML=dayLine()}).catch(()=>{});
 }
 </script>
 </body>
