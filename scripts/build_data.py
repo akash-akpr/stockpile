@@ -11,6 +11,14 @@ For each ticker and each period in config/periods.json:
 Return and leverage are per ticker per period, so they are the same in every
 category that lists the ticker.
 
+Stocks priced in another currency (home listings abroad, such as NESN.SW) are turned
+into US dollars as they load: each day's adjusted close and close are multiplied by
+that day's rate to dollars (scripts/fx.py), so returns are a US investor's returns and
+dollar volume is ranked with the rest of the pool. A stock whose rate file is missing
+is skipped, like a ticker with no prices. For these stocks the adjusted close is worked
+out here from the close and Yahoo's dividend events, because Yahoo's own adjusted close
+for some foreign listings leaves dividends out (Reckitt, RKT.L, in 2026).
+
 A company missing data for a period is left out of that period's map but kept
 in its category, so the page can still recognise the name and explain why it
 doesn't count (for example, it wasn't public yet). A company with no data for
@@ -50,10 +58,11 @@ categories on purpose).
   python3 scripts/build_data.py --check OLD.json NEW.json   # guard only, no build
 compares two answer keys without prices (CI runs it against the base branch).
 """
-import json, datetime, pathlib, re, subprocess, sys, unicodedata
+import bisect, json, datetime, pathlib, re, subprocess, sys, unicodedata
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from letters import expand  # letter categories ("Starts with C") filled from the pool
+import fx  # exchange rates for stocks not priced in dollars
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LEV_CUTS = (0.40, 0.75)  # quantiles of dollar volume for the 2x and 1x tiers
@@ -83,6 +92,7 @@ def no_stock(cat):
 
 
 def load(t):
+    """(days, adjusted closes, closes, volumes) for a ticker, prices in US dollars; None if missing."""
     f = ROOT / "data/raw" / f"{t}.json"
     if not f.exists():
         return None
@@ -90,9 +100,65 @@ def load(t):
     if not res:
         return None
     r = res[0]
-    days = [datetime.datetime.fromtimestamp(x - 5 * 3600, datetime.timezone.utc).strftime("%Y-%m-%d") for x in r["timestamp"]]
     q = r["indicators"]
-    return days, q["adjclose"][0]["adjclose"], q["quote"][0]["close"], q["quote"][0]["volume"]
+    adj, close, vol = q["adjclose"][0]["adjclose"], q["quote"][0]["close"], q["quote"][0]["volume"]
+    iso, unit = fx.unit(r["meta"].get("currency"))
+    if iso == "USD" and unit == 1:
+        days = [datetime.datetime.fromtimestamp(x - 5 * 3600, datetime.timezone.utc).strftime("%Y-%m-%d") for x in r["timestamp"]]
+        return days, adj, close, vol
+    # Another currency: date each bar in the exchange's own time zone, then convert.
+    off = r["meta"].get("gmtoffset") or 0
+    days = [datetime.datetime.fromtimestamp(x + off, datetime.timezone.utc).strftime("%Y-%m-%d") for x in r["timestamp"]]
+    rate = usd_rate(iso)
+    if rate is None:
+        print(f"no exchange rate {fx.rate_ticker(iso)} for {t}; skipped (run make prices)")
+        return None
+    adj = with_dividends(days, close, r.get("events", {}).get("dividends", {}), off) or adj
+    k = [rate(d) for d in days]
+    conv = lambda xs: [x * m * unit if x is not None and m is not None else None for x, m in zip(xs, k)]
+    return days, conv(adj), conv(close), vol
+
+
+def with_dividends(days, close, divs, off):
+    """Closes adjusted for dividends, Yahoo's way: every close before an ex-dividend day is
+    multiplied by (1 - dividend / the close the day before it). None when there are no
+    dividends (the caller keeps Yahoo's adjusted close). Closes are already split-adjusted."""
+    if not divs:
+        return None
+    ex = {}  # index of the first bar on or after each ex-dividend day -> amount
+    for v in divs.values():
+        d = datetime.datetime.fromtimestamp(int(v["date"]) + off, datetime.timezone.utc).strftime("%Y-%m-%d")
+        i = bisect.bisect_left(days, d)
+        if 0 < i < len(days):
+            ex[i] = ex.get(i, 0) + v["amount"]
+    out, f = [None] * len(close), 1.0
+    for i in range(len(close) - 1, -1, -1):
+        out[i] = close[i] * f if close[i] is not None else None
+        if i in ex:
+            prev = next((close[j] for j in range(i - 1, -1, -1) if close[j]), None)
+            if prev and ex[i] < prev:
+                f *= 1 - ex[i] / prev
+    return out
+
+
+_RATES = {}
+
+
+def usd_rate(iso):
+    """A function day -> dollars per unit of iso (the last rate on or before that day), or None."""
+    if iso not in _RATES:
+        _RATES[iso] = None
+        f = ROOT / "data/raw" / f"{fx.rate_ticker(iso)}.json"
+        res = json.loads(f.read_text())["chart"]["result"] if f.exists() else None
+        if res:
+            r = res[0]
+            off = r["meta"].get("gmtoffset") or 0
+            pts = sorted((datetime.datetime.fromtimestamp(x + off, datetime.timezone.utc).strftime("%Y-%m-%d"), c)
+                         for x, c in zip(r["timestamp"], r["indicators"]["quote"][0]["close"]) if c)
+            if pts:
+                ds, vs = [p[0] for p in pts], [p[1] for p in pts]
+                _RATES[iso] = lambda d: vs[i] if (i := bisect.bisect_right(ds, d) - 1) >= 0 else None
+    return _RATES[iso]
 
 
 def period_stats(d, start, end):
