@@ -1,7 +1,10 @@
 """Rewrite config/periods.json so the periods end at the last full day before today.
 
 Run by the monthly refresh (.github/workflows/monthly-refresh.yml) before fetching prices.
-Usage: python3 scripts/roll_periods.py [--today YYYY-MM-DD]
+Usage: python3 scripts/roll_periods.py [--today YYYY-MM-DD] [--daily-only]
+--daily-only moves only the daily period and keeps the Vault entries as they are in the file. The
+daily publish (daily-publish.yml) uses it: the Vault's windows and labels must move together with
+the page that names them, which only the monthly refresh PR redeploys.
 
 With D = the day before today (the last full trading day the refresh can see):
   - "Last 12 months" (id "12m", mode "daily"): the 12 months ending on D. The daily game
@@ -44,8 +47,13 @@ def periods_for(today):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--today", type=datetime.date.fromisoformat, default=datetime.date.today())
+    ap.add_argument("--daily-only", action="store_true", help="move only the daily period; keep the Vault as is")
     args = ap.parse_args()
     ps = periods_for(args.today)
+    if args.daily_only:
+        old = json.loads((ROOT / "config/periods.json").read_text())
+        new = {p["mode"]: p for p in ps if p["mode"] == "daily"}
+        ps = [new["daily"] if p.get("mode") == "daily" else p for p in old]
     # Same layout as the hand-written file: one period per line.
     text = "[\n" + ",\n".join(" " + json.dumps(p, ensure_ascii=False) for p in ps) + "\n]\n"
     (ROOT / "config/periods.json").write_text(text)

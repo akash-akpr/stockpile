@@ -96,6 +96,7 @@ input.bad{animation:shake .25s var(--out)}
 .sum b{display:inline-block;font:800 clamp(52px,15vw,80px)/.9 var(--cond);font-variant-numeric:tabular-nums}
 .board{max-height:48vh;overflow:auto;margin:0 0 22px -14px;padding-left:14px}
 .note{font-size:14px;font-weight:500;margin:0 0 12px}
+#lerr{margin:10px 0 0}
 .big:focus{outline:none}
 /* end */
 .big{font:800 min(clamp(64px,min(27vw,calc(var(--vh)*30)),180px),calc((min(100vw,760px) - 40px)/(var(--n,7)*.6)))/.82 var(--cond);letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin:8px 0 22px -.03em}
@@ -232,7 +233,9 @@ input{font-size:clamp(28px,calc(3.2vw - 4px),40px);min-height:96px;padding:0 24p
 <div id="toast" role="status"></div>
 <script>
 const DATA=/*__DATA__*/null;
-const RAW=DATA.prompts;
+// FULL: the whole answer key is inlined (dev.html, artifact.html). The public page (index.html)
+// carries none of it and fetches each run's rounds from our Worker (/api/day/, /api/vault/).
+const FULL=!!DATA.prompts,RAW=FULL?DATA.prompts:[];
 const GAME_URL='https://stockpilegame.app/';  // the share link; global so tests/play.cjs can read it
 </script>
 <script>
@@ -294,7 +297,7 @@ function sfx(kind){if(!SND)return;const C=window.AudioContext||window.webkitAudi
 function keys(it){const k=new Set([norm(it[1]),...it[2].map(norm)]);if(it[0].length>1){k.add(it[0].toLowerCase());k.add(norm(it[0]))}return k}
 // Words that begin the names of 3+ different companies in the pool ("american", "first", "united"): a guess
 // that only starts with one of these ("american express") must not count for a company named or aliased by it alone.
-let GEN=null;const gen=()=>GEN||(GEN=(()=>{const m=new Map();RAW.forEach(p=>p.items.forEach(it=>[it[1],...it[2]].forEach(n=>{const w=norm(n).split(' ');
+let GEN=null;const gen=()=>GEN||(GEN=!FULL?new Set(DATA.gen||[]):(()=>{const m=new Map();RAW.forEach(p=>p.items.forEach(it=>[it[1],...it[2]].forEach(n=>{const w=norm(n).split(' ');
   if(w.length>1&&w[0].length>=4){if(!m.has(w[0]))m.set(w[0],new Set());m.get(w[0]).add(it[0])}})));return new Set([...m].filter(([,v])=>v.size>=3).map(([w])=>w))})());
 // Daily set: everyone gets the same ROUNDS categories on the same local calendar date.
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -320,15 +323,38 @@ function vaultSet(k,seed){const g=rng(seed),grp=n=>RAW[n].group||'',ok=n=>RAW[n]
   if(set.length<ROUNDS)set.push(...RAW.map((_,n)=>n).filter(n=>!set.includes(n)&&ok(n)).slice(0,ROUNDS-set.length));
   return set}
 // Pick the run's period and categories for the current mode.
+// FULL builds only (synchronous; dev.js relies on that). The public page uses load().
 function begin(){if(MODE==='vault'){PER=VPER;VSEED=Math.floor(Math.random()*4294967296);SET=vaultSet(PER,VSEED)}else{PER=DAILY.id;SET=dailySet(DAY)}setPeriod(PER)}
+// The run's rounds. Public page: today's from /api/day/<date> (kept for replays), or 5 Vault rounds
+// dealt by the Worker with its seed. Throws if the Worker can't be reached; the caller says so.
+const DAYR={};
+// TURN counts the player's actions (mode or period pick, Start, Play again). A background restore of
+// today's saved run (startup) only takes effect if TURN hasn't moved since it began.
+let TURN=0;
+// A load error carries .net, so loadRun() passes it on (the caller says "couldn't load") instead of starting fresh.
+const NETERR=m=>Object.assign(new Error(m),{net:1});
+// Each response names its period with the dates its returns cover ({id,start,end,phrase,...}); a different
+// period id, or not ROUNDS rounds, is refused.
+async function getJSON(u,pid){let j;try{const r=await fetch(u);if(!r.ok)throw 0;j=await r.json()}catch(e){throw NETERR(u+' unreachable')}
+  if(!j||!Array.isArray(j.rounds)||j.rounds.length!==ROUNDS||!j.rounds.every(x=>x&&Array.isArray(x.items)&&Array.isArray(x.gone))||(j.period&&j.period.id!==pid))throw NETERR(u+' bad data');return j}
+// Today's rounds, fetched once (startup fetches them early for the date line and a saved run).
+const DAYP={};
+function getDay(d){return DAYR[d]?Promise.resolve(DAYR[d]):DAYP[d]||(DAYP[d]=getJSON('/api/day/'+d,DAILY.id).then(j=>DAYR[d]=j).finally(()=>{delete DAYP[d]}))}
+async function load(){if(FULL){begin();return}
+  if(MODE==='vault'){const j=await getJSON('/api/vault/'+encodeURIComponent(VPER),VPER);VSEED=j.seed>>>0;SET=[];setRounds(j.rounds,VPER,j.period);return}
+  const j=await getDay(DAY);SET=[];setRounds(j.rounds,DAILY.id,j.period)}
 // items: playable this period; gone: in the category but no prices for this period (kept so the name is recognised)
 // y names the period on its own ("2023", "Last 12 months"); yin names it inside a sentence ("the last 12 months").
-function setPeriod(k){PER=k;const lab=PERIODS.find(x=>x[0]===k)[1],pd=DATA.periods.find(x=>x.id===k);
-  PROMPTS=SET.map(n=>{const p=RAW[n];return {id:p.id||String(n),q:p.q,icon:p.icon,rule:p.rule||'',letter:p.letter||'',y:lab,yin:pd.phrase||lab,
+// cut(): categories SET cut to period k, the same shape the Worker serves (scripts/build_keys.py).
+function cut(set,k){return set.map(n=>{const p=RAW[n];return {id:p.id||String(n),q:p.q,icon:p.icon,rule:p.rule||'',letter:p.letter||'',group:p.group||'',
     items:p.items.filter(it=>it[3][k]).map(it=>[it[0],it[1],it[2],it[3][k][0],it[3][k][1],it[4],(DATA.paths&&DATA.paths[it[0]]||{})[k]]),
     gone:p.items.filter(it=>!it[3][k]).map(it=>[it[0],it[1],it[2],it[5]||'',it[6]||0]),
-    no_stock:p.no_stock||[]}});
-  PROMPTS.forEach(p=>{p.start=pd.start;p.end=pd.end});
+    no_stock:p.no_stock||[]}})}
+function setPeriod(k){setRounds(cut(SET,k),k)}
+// po: the period as the Worker served it. Its dates win over the page's own: a day file is frozen once
+// uploaded, so for a day or two after a monthly refresh it still covers the old 12-month window.
+function setRounds(rounds,k,po){PER=k;const pd={...DATA.periods.find(x=>x.id===k),...(po&&po.id===k?po:{})},lab=(PERIODS.find(x=>x[0]===k)||[k,pd.label||k])[1];
+  PROMPTS=rounds.map(r=>({...r,y:lab,yin:pd.phrase||lab,start:pd.start,end:pd.end}));
   KEYS=PROMPTS.map(p=>[...p.items,...p.gone].map(it=>[...keys(it)]));TICK=PROMPTS.map(p=>[...p.items,...p.gone].map(it=>it[0]));
   NOSTOCK=PROMPTS.map(p=>p.no_stock.map(norm));CROWD=sim()}
 // Typos between two names: insertions, deletions, substitutions, and two neighbouring letters swapped ("ceasars"), each one edit.
@@ -338,7 +364,16 @@ function lev(a,b){if(Math.abs(a.length-b.length)>2)return 9;let pp=null,p=Array.
 // Every name, alias and ticker in the whole pool and every no-stock brand, each with its owners (tickers; '' for a brand).
 let POOLK=null;const poolKeys=()=>POOLK||(POOLK=(()=>{const m=new Map(),add=(k,t)=>{if(k){if(!m.has(k))m.set(k,new Set());m.get(k).add(t)}};
   RAW.forEach(p=>{p.items.forEach(it=>keys(it).forEach(k=>add(k,it[0])));(p.no_stock||[]).forEach(b=>add(norm(b),''))});return m})());
-// Every no-stock brand in the pool, by its normalised name, as players see it ("Nordstrom").
+// owners(q): null, or {has(ticker), nb} if q is exactly a name, alias, ticker or brand somewhere in the pool;
+// nb: q is only a no-stock brand (no company's name, alias or ticker anywhere).
+// The public page checks 32-bit hashes (DATA.pool), so about 1 guess in 140k collides; the worst case is a missed "Did you mean".
+// The public page ships no names, only DATA.pool: base-36 hash() of every pool key, of every key|ticker pair, and
+// of key| for each key that is only a no-stock brand (scripts/build_page.py), which answers the same three questions.
+let PH=null;
+function owners(q){if(FULL){const o=poolKeys().get(q);return o?{has:t=>o.has(t),nb:o.size===1&&o.has('')}:null}
+  const H=PH||(PH=new Set((DATA.pool||'').split(' ')));
+  return H.has(hash(q).toString(36))?{has:t=>!!t&&H.has(hash(q+'|'+t).toString(36)),nb:H.has(hash(q+'|').toString(36))}:null}
+// Every no-stock brand in the pool, by its normalised name, as players see it ("Nordstrom"). FULL builds only.
 let POOLNS=null;const poolNS=()=>POOLNS||(POOLNS=(()=>{const m=new Map();RAW.forEach(p=>(p.no_stock||[]).forEach(b=>{const k=norm(b);if(k&&!m.has(k))m.set(k,b)}));return m})());
 // Matching is scoped to the current round: its companies (KEYS[S.i], tickers TICK[S.i]) and no-stock brands (NOSTOCK[S.i]).
 // Returns {i} for a company (i >= items.length means no prices this period), {i, ask:1} for a near miss to confirm
@@ -350,9 +385,10 @@ function match(raw,K=KEYS[S.i],N=NOSTOCK[S.i],T=TICK[S.i]){
   const q=norm(raw);if(!q)return null;
   let i=K.findIndex(ks=>ks.includes(q));if(i>=0)return {i};
   let n=N.indexOf(q);if(n>=0)return {ns:n};
-  const own=poolKeys().get(q),r=near(q,K,N);
+  const own=owners(q),r=near(q,K,N);
   if(own){if(r&&r.i!==undefined&&own.has(T[r.i]))return {i:r.i};
-    return own.size===1&&own.has('')?{nb:poolNS().get(q)}:null}
+    // The public page has no brand names, so it shows the guess as typed, with a capital first letter.
+    if(!own.nb)return null;const t=raw.trim();return {nb:FULL?poolNS().get(q):t[0].toUpperCase()+t.slice(1)}}
   return r}
 // Everything short of an exact name: prefixes, extra words, short forms and typos.
 function near(q,K,N){
@@ -395,6 +431,8 @@ function spark(it){const p=it[6];if(!p)return '';const [lo,hi,s]=p,v=[...s].map(
   v[0]=1;v[v.length-1]=1+it[3];const a=Math.min(.9,...v),b=Math.max(1.1,...v),X=i=>+(i/(v.length-1)*100).toFixed(1),Y=x=>+(3+(b-x)/(b-a)*30).toFixed(1),n=v.length-1;
   return `<svg class="spark" viewBox="0 0 100 36" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="100" y1="${Y(1)}" y2="${Y(1)}"/><polyline points="${v.map((x,i)=>X(i)+','+Y(x)).join(' ')}"/><line class="end" x1="${X(n)}" x2="${X(n)}" y1="${Y(v[n])}" y2="${Y(v[n])}"/></svg>`}
 const row=(it,v,mine,y,sp)=>(sp=sp&&it[6],`<div class="row${mine?' mine':''}${sp?' sp tr':''}">${mine?'<span class="vh">Your pick: </span>':''}<span class="tk">${esc(it[0])}</span><span>${nm(it)}<small>${chg(it[3])}${y?' in '+esc(y):''}${it[5]?' · stretch':''}</small></span>${sp?spark(it):''}<em class="${Math.round(v)>=0?'w':'l'}">${sfmt(v)}</em></div>`);
+// The Daily's date line: the dates of today's fetched rounds once they're in, else the page's own.
+function dayLine(){const d=(DAYR[DAY]&&DAYR[DAY].period)||DAILY;return `Today's set · ${esc(DAY)}<br>Returns ${esc(dfmt(d.start))} – ${esc(dfmt(d.end))}`}
 const dfmt=s=>new Date(s+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
 const radios=(id,lab,opts,cur)=>`<div class="per" id="${id}" role="radiogroup" aria-label="${lab}">${opts.map(([k,t])=>`<button role="radio" aria-checked="${k===cur}" data-k="${k}" class="${k===cur?'on':''}">${esc(t)}</button>`).join('')}</div>`;
 function intro(){
@@ -408,13 +446,22 @@ function intro(){
    <li><b>3</b><span>Lesser-known stocks get <strong>2× or 3×</strong> leverage. Big wins, bigger risks. You can lose at most $2,500 per name. Hit $0 and the run ends.</span></li></ol>
   ${V?`<p class="k">Returns for</p>${radios('pers','Returns for',VAULT.map(p=>[p.id,p.button]),VPER)}
   <p class="k day">5 random categories · new every run</p>`
-  :`<p class="k day">Today's set · ${esc(DAY)}<br>Returns ${esc(dfmt(DAILY.start))} – ${esc(dfmt(DAILY.end))}</p>`}
-  <button class="p" id="go">${!V&&doneToday()?'View results':'Start with $10,000'}</button></div></div></div>`;
-  const pick=(id,set)=>$(id)&&$(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{set(b.dataset.k);intro();$(id).querySelector(`button[data-k="${b.dataset.k}"]`).focus()});
+  :`<p class="k day">${dayLine()}</p>`}
+  <button class="p" id="go">${!V&&doneToday()?'View results':'Start with $10,000'}</button>
+  <p class="note" id="lerr" role="alert" hidden>Couldn't load ${V?'the Vault':"today's set"}. Check your connection and try again.</p></div></div></div>`;
+  const pick=(id,set)=>$(id)&&$(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{TURN++;set(b.dataset.k);intro();$(id).querySelector(`button[data-k="${b.dataset.k}"]`).focus()});
   pick('modes',k=>{MODE=k});pick('pers',k=>{VPER=k});
   // Today's Daily already finished: the button reopens that result instead of starting over.
-  $('go').onclick=()=>{if(!V&&doneToday()&&loadRun()){shown=S.bank;$('bank').textContent=fmt(S.bank);end(true);return}
-    begin();S.phase='play';GAME=LIVE?rid():'';ev('start',{d7:d7()});play()};}
+  // Rounds come from the Worker on the public site: the button waits, and says so if they can't be loaded.
+  // While the rounds load, the mode and period buttons are locked, and a result that lands after the player
+  // somehow moved on (TURN changed) is dropped, so a run never starts in a mode the screen no longer shows.
+  $('go').onclick=async()=>{const g=$('go'),t=g.textContent;if(g.disabled)return;const turn=++TURN;g.disabled=true;g.textContent='Loading…';$('lerr').hidden=true;
+    const lock=on=>document.querySelectorAll('#modes button,#pers button').forEach(b=>b.disabled=on);lock(true);
+    try{if(!V&&doneToday()&&await loadRun()){if(turn!==TURN)return;shown=S.bank;$('bank').textContent=fmt(S.bank);end(true);return}await load()}
+    // Failed: the button itself says "Try again" (visible where the player tapped) and the note is scrolled into view.
+    catch(e){if(turn!==TURN)return;console.warn(e&&e.message);lock(false);g.disabled=false;g.textContent='Try again';const n=$('lerr');n.hidden=false;g.focus();n.scrollIntoView({block:'nearest'});return}
+    if(turn!==TURN)return;
+    S=fresh();S.phase='play';GAME=LIVE?rid():'';ev('start',{d7:d7()});play()};}
 
 function play(){
   const p=PROMPTS[S.i];S.picks[S.i]=S.picks[S.i]||[];S.amt[S.i]=S.amt[S.i]||[];S.at[S.i]=S.at[S.i]||[];left=SECS;scene(COL[S.i%COL.length]);
@@ -582,13 +629,15 @@ const SAVE='hr_daily';
 function saveRun(){if(MODE!=='daily')return;try{const o=JSON.parse(localStorage.getItem(SAVE)||'null');if(o&&o.day===DAY)return;
   localStorage.setItem(SAVE,JSON.stringify({day:DAY,per:PER,bank:S.bank,broke:S.broke,picks:PROMPTS.map((p,k)=>(S.picks[k]||[]).map(i=>p.items[i][0])),amt:S.amt,at:S.at}))}catch(e){}}
 function doneToday(){try{const o=JSON.parse(localStorage.getItem(SAVE)||'null');return !!o&&o.day===today()&&o.per===DAILY.id}catch(e){return false}}
-function loadRun(){try{const o=JSON.parse(localStorage.getItem(SAVE)||'null'),d=today();if(!o||o.day!==d||o.per!==DAILY.id)return false;
-  MODE='daily';DAY=d;PER=DAILY.id;SET=dailySet(DAY);setPeriod(PER);
+async function loadRun(){try{const o=JSON.parse(localStorage.getItem(SAVE)||'null'),d=today();if(!o||o.day!==d||o.per!==DAILY.id)return false;
+  // Check the save's shape before touching MODE, DAY or PROMPTS. (Checks that need today's rounds run after load().)
   const num=a=>Array.isArray(a)&&a.every(v=>Array.isArray(v)&&v.every(Number.isFinite));
-  if(!Array.isArray(o.picks)||o.picks.length!==PROMPTS.length||!num(o.amt)||!num(o.at)||!Number.isFinite(o.bank)||!Number.isInteger(o.broke))return false;
+  if(!Array.isArray(o.picks)||!num(o.amt)||!num(o.at)||!Number.isFinite(o.bank)||!Number.isInteger(o.broke))return false;
+  MODE='daily';DAY=d;await load();
+  if(o.picks.length!==PROMPTS.length)return false;
   const picks=o.picks.map((p,k)=>(Array.isArray(p)?p:[]).map(t=>PROMPTS[k].items.findIndex(it=>it[0]===t)));
   if(picks.some((p,k)=>p.includes(-1)||p.length!==(o.amt[k]||[]).length))return false;
-  S={...fresh(),i:o.broke>=0?o.broke:PROMPTS.length-1,bank:o.bank,broke:o.broke,picks,amt:o.amt,at:o.at,phase:'end'};return true}catch(e){return false}}
+  S={...fresh(),i:o.broke>=0?o.broke:PROMPTS.length-1,bank:o.bank,broke:o.broke,picks,amt:o.amt,at:o.at,phase:'end'};return true}catch(e){if(e&&e.net)throw e;return false}}
 let CMP=null;
 // back: reopening today's saved Daily run (no finish event, no second score record).
 function end(back){
@@ -613,14 +662,21 @@ function end(back){
    <button id="share2">Share</button></aside>`;
   document.querySelectorAll('#stage [data-r]').forEach(e=>e.onclick=()=>sheet(+e.dataset.r,+e.dataset.i,e));
   $('share').onclick=share;$('share2').onclick=share;
-  $('again').onclick=()=>{ev('again');if(vaultNext)MODE='vault';closeSheet(true);clearTimeout(tickT);cancelAnimationFrame(raf);S=fresh();shown=START;$('bank').textContent=fmt(START);intro()};
+  $('again').onclick=()=>{TURN++;ev('again');if(vaultNext)MODE='vault';closeSheet(true);clearTimeout(tickT);cancelAnimationFrame(raf);S=fresh();shown=START;$('bank').textContent=fmt(START);intro()};
   const to=new Promise(r=>setTimeout(()=>r(null),10000));
   $('total').focus();
   const run=S;Promise.race([back?realScores(S.bank,true):realScores(S.bank),to]).then(v=>{if(run!==S)return;if(v&&v.length>=REAL_MIN&&$('cmp')){const r=cmp(v,true);CMP=r;$('cmp').innerHTML=r.html;$('lead').textContent=r.lead}else if(v&&$('cmp')){const n=$('cmp').querySelector('.note');if(n)n.textContent+=` ${v.length} so far.`}}).catch(()=>{});
 }
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1800)}
 /*__DEV__*/
-if(loadRun()){shown=S.bank;$('bank').textContent=fmt(S.bank);end(true)}else intro();
+// Today's Daily already finished on this device: fetch its rounds, then reopen it, unless the player has done
+// anything meanwhile (TURN moved). The fetch is the only wait: loadRun() then finds the rounds cached and runs
+// with no gap a click could land in. Meanwhile the button reads "Loading…"; if the fetch fails it's usable again.
+intro();if(doneToday()){const t=TURN,g=$('go'),idle=()=>{if(g===$('go')&&t===TURN){g.disabled=false;g.textContent='View results'}};g.disabled=true;g.textContent='Loading…';
+  (FULL?Promise.resolve():getDay(DAY)).then(async()=>{
+    if(t!==TURN)return;if(await loadRun()&&t===TURN){shown=S.bank;$('bank').textContent=fmt(S.bank);end(true)}else idle()}).catch(idle)}
+// Fetch today's rounds early so the date line shows the dates they really cover (see setRounds).
+else if(!FULL)getDay(DAY).then(()=>{const e=document.querySelector('.k.day');if(e&&MODE==='daily')e.innerHTML=dayLine()}).catch(()=>{});
 }
 </script>
 </body>

@@ -98,9 +98,10 @@ private R2 bucket `stockpile-data` (binding `KEYS`):
   accepted, since past years have nothing at stake.
 
 The files are built by `scripts/build_keys.py` and uploaded by
-`scripts/publish_keys.py` in the deploy job (`.github/workflows/pages.yml`).
-Once a day file is up, it is never overwritten from the day before it starts,
-so answers don't change mid-game. Nothing about a request is stored.
+`scripts/publish_keys.py` in the daily workflow
+(`.github/workflows/daily-publish.yml`), only when every check passes. Once
+a day file is up, it is never overwritten after its day has started anywhere
+(UTC+14, as the Worker's own gate), so answers don't change mid-game. Nothing about a request is stored.
 `node worker/test.mjs` checks both endpoints against `dist/keys/` (build it
 first).
 
