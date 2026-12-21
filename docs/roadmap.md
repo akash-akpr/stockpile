@@ -325,7 +325,7 @@ All five "Now" items from the 2026-12-17 review, in one PR.
   any score. Fine for fun; see "Keep the answer key out of the page" for
   signing results if that ever matters.
 
-### Usage analytics: page views and anonymous game events *(In review)*
+### Usage analytics: page views and pseudonymous game events *(In review)*
 
 - **Why:** we can't see how many people play, finish all five rounds, share
   or come back, or which categories stump players. game-balance has only

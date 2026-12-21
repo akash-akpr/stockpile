@@ -17,11 +17,12 @@ makes on its first send and keeps in localStorage as `hr_uid`, and `gm`, a
 random ID made fresh for each game. Nothing ties `u` to a name, account or
 device beyond that browser: clearing site data gives a new one. `guess`
 events carry what the player typed, with control characters removed and cut to
-40 characters. No cookies or IP addresses are kept. The page sends events only
+40 characters. No cookies or IP addresses are stored (Cloudflare still sees
+the IP in transit, as for any request). The page sends events only
 when it is served from `stockpilegame.app`, so `dev.html`, `make dev` and
 `tests/play.cjs` send nothing.
 
-| Event (`blob1`, `index1`) | When | Fields |
+| Event (`blob1`) | When | Fields |
 | --- | --- | --- |
 | `start` | Start pressed | `d7`: days played in the last 7 on this device, counted in the browser |
 | `guess` | Each guess entered, and each "Did you mean" confirmed | `r` round, `cat` category id, `q` text typed (empty for `confirm`), `res` outcome, `tk` ticker matched, `s` seconds into the round |
