@@ -245,7 +245,7 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
   const ex=await p.evaluate(()=>[['food','apple'],['stores','vicks'],['car-brands','lodge']].map(([id,q])=>{const k=RAW.findIndex(c=>c.id===id);return [id,q,k<0?'no category':devMatch(k,q)]}));
   // "lodge" is a no-stock brand (Kitchen), so it says so in any round; it must never be offered as Dodge.
   ok('cross-pool: "apple" isn\'t Applebee\'s, "vicks" isn\'t Dick\'s, "lodge" isn\'t Dodge',ex.every(x=>x[2]===null||(x[2].ns&&!x[2].t&&!x[2].ask)),JSON.stringify(ex));
-  // A no-stock brand from another round says it isn't a US-listed stock instead of "not on our list".
+  // A no-stock brand from another round says it isn't a stock in the game instead of "not on our list".
   const nb=await p.evaluate(()=>{const k=RAW.findIndex(c=>c.id==='sin-stocks');return [devMatch(k,'cold stone'),devMatch(k,'apple')]});
   ok('no-stock brand from another round gets the no-stock message',JSON.stringify(nb)==='[{"ns":"Cold Stone"},null]',JSON.stringify(nb));
   await c.close()}

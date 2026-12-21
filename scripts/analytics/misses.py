@@ -7,7 +7,7 @@ idea for a fix from config/categories.json. Nothing is changed: a person decides
 
   Already fixed            the round accepts it today
   Add X to this round?     it's exactly a company's name in another round
-  Says not US-listed       a no-stock brand: the page already explains it
+  Says no stock           a no-stock brand: the page already explains it
   Alias for X?             a typo or short form of a name in the pool
   New?                     a new company, alias or no-stock brand, or not a fit
 
@@ -95,7 +95,7 @@ def hint(cat, q, keys, owners, brands):
                                          f"{', '.join(sorted(cs)[:3])}{'…' if len(cs) > 3 else ''}"
                                          for t, (n, cs) in tick.items())
     if q in brands:
-        return f"Says not US-listed ({brands[q]})"
+        return f"Says no stock ({brands[q]})"
     if len(q) >= 4:
         # The page's own reach: a unique 4+ letter start, or 1 typo (2 from 9 letters; a swap is one).
         # 4-letter guesses get 1 typo here too, which the page doesn't allow: worth an alias.
