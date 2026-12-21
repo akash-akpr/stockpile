@@ -4,3 +4,4 @@ __pycache__/
 .claude/worktrees/
 dist/
 data/prices-*.tar.gz
+reports/analytics/
