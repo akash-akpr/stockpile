@@ -3,13 +3,19 @@
 Saves Yahoo Finance chart JSON to data/raw/<TICKER>.json (git-ignored).
 Usage: python scripts/fetch_prices.py [--start 2020-01-01] [--end YYYY-MM-DD] [--force] [--max-fail N]
 --end is exclusive and defaults to today (UTC), so the last full day is yesterday.
+Tickers priced in another currency (home listings such as NESN.SW) also get their
+currency's daily rate to US dollars, saved as data/raw/<CUR>USD=X.json (see scripts/fx.py).
 Each download is tried 3 times. --max-fail N exits 1 when more than N tickers fail, so the
 monthly refresh stops instead of building a page with most prices missing.
 """
-import argparse, json, sys, time, urllib.request, datetime, pathlib
+import argparse, json, sys, time, urllib.parse, urllib.request, datetime, pathlib
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import fx
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-URL = "https://query1.finance.yahoo.com/v8/finance/chart/{t}?period1={a}&period2={b}&interval=1d"
+# events: dividends and splits, which build_data.py uses for stocks priced abroad (see load()).
+URL = "https://query1.finance.yahoo.com/v8/finance/chart/{t}?period1={a}&period2={b}&interval=1d&events=div%2Csplit"
 
 
 def epoch(day):
@@ -28,11 +34,13 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     tickers = sorted({c["ticker"] for cat in cats for c in cat["companies"]})
     failed = []
-    for t in tickers:
+
+    def fetch(t):
         f = out / f"{t}.json"
         if f.exists() and not args.force:
-            continue
-        req = urllib.request.Request(URL.format(t=t, a=epoch(args.start), b=epoch(args.end)), headers={"User-Agent": "Mozilla/5.0"})
+            return
+        url = URL.format(t=urllib.parse.quote(t, safe="=^.-"), a=epoch(args.start), b=epoch(args.end))
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
         err = None
         for attempt in range(3):
             try:
@@ -50,6 +58,11 @@ def main():
             print("fail", t, err)
             failed.append(t)
         time.sleep(0.2)
+
+    for t in tickers:
+        fetch(t)
+    for t in sorted(fx.needed(out, tickers)):  # exchange rates for stocks not priced in dollars
+        fetch(t)
     print(f"{len(failed)} failed" + (": " + " ".join(failed) if failed else ""))
     if args.max_fail is not None and len(failed) > args.max_fail:
         sys.exit(f"more than {args.max_fail} tickers failed; stopping")

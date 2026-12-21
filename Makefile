@@ -1,4 +1,4 @@
-.PHONY: all prices prices-pull snapshot data page schedule dev clean-worktrees
+.PHONY: all prices prices-pull snapshot data page schedule dev clean-worktrees dashboard misses
 all: data page
 prices: ; python3 scripts/fetch_prices.py
 # The pinned prices (data/prices.lock.json) into data/raw/, from the R2 bucket stockpile-data.
@@ -17,3 +17,7 @@ dev: page
 	@(sleep 1; $(OPEN) http://127.0.0.1:$(PORT)/dev.html >/dev/null 2>&1) &
 	@python3 -m http.server $(PORT) --bind 127.0.0.1 -d dist
 clean-worktrees: ; bash scripts/clean_worktrees.sh $(ARGS)
+# Private usage dashboard from Cloudflare (players, shares, guesses) -> reports/analytics/, git-ignored.
+dashboard: ; python3 scripts/analytics/dashboard.py $(ARGS)
+# Guesses that didn't score, with a hint for each (alias? company from another round?) -> reports/analytics/, git-ignored.
+misses: ; python3 scripts/analytics/misses.py $(ARGS)

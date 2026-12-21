@@ -259,7 +259,11 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
   ok(`cross-pool: no exact name from elsewhere scores a different company (${bad.n} guesses)`,bad.out.length===0,bad.out.slice(0,8).join('; '));
   // The review's examples, in rounds where the real company isn't an answer.
   const ex=await p.evaluate(()=>[['food','apple'],['stores','vicks'],['car-brands','lodge']].map(([id,q])=>{const k=RAW.findIndex(c=>c.id===id);return [id,q,k<0?'no category':devMatch(k,q)]}));
-  ok('cross-pool: "apple" isn\'t Applebee\'s, "vicks" isn\'t Dick\'s, "lodge" isn\'t Dodge',ex.every(x=>x[2]===null),JSON.stringify(ex));
+  // "lodge" is a no-stock brand (Kitchen), so it says so in any round; it must never be offered as Dodge.
+  ok('cross-pool: "apple" isn\'t Applebee\'s, "vicks" isn\'t Dick\'s, "lodge" isn\'t Dodge',ex.every(x=>x[2]===null||(x[2].ns&&!x[2].t&&!x[2].ask)),JSON.stringify(ex));
+  // A no-stock brand from another round says it isn't a stock in the game instead of "not on our list".
+  const nb=await p.evaluate(()=>{const k=RAW.findIndex(c=>c.id==='sin-stocks');return [devMatch(k,'cold stone'),devMatch(k,'apple')]});
+  ok('no-stock brand from another round gets the no-stock message',JSON.stringify(nb)==='[{"ns":"Cold Stone"},null]',JSON.stringify(nb));
   await c.close()}
  // Letter rounds ("Starts with C"), played on the first day from today whose set has one, via dev.html?day=.
  {const c=await b.newContext({viewport:{width:1280,height:900}});const p=await c.newPage();await p.clock.install();await p.goto(URL);
@@ -343,8 +347,8 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
   await c.close()}
  // The public page carries no answers, and its name hashes match the full key.
  {const c=await b.newContext();const p=await c.newPage();await p.goto(URL);
-  const pub=await p.evaluate(()=>({keys:Object.keys(DATA).sort().join(),pool:DATA.pool,gen:DATA.gen}));
-  ok('public page: no answer key, schedule or price paths inlined',pub.keys==='gen,periods,pool',pub.keys);
+  const pub=await p.evaluate(()=>({keys:Object.keys(DATA).sort().join(),pool:DATA.pool,gen:DATA.gen,nsb:DATA.nsb}));
+  ok('public page: no answer key, schedule or price paths inlined',pub.keys==='gen,nsb,periods,pool',pub.keys);
   const html=await (await fetch(URL)).text().catch(()=>'');
   const names=await dev.evaluate(()=>RAW.flatMap(c=>c.items.map(i=>i[1])).filter(n=>n.length>=8&&!/apple|^the /i.test(n)).slice(0,400));
   const seen=names.filter(n=>html.includes(n));
@@ -353,9 +357,12 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
    RAW.forEach(p=>{p.items.forEach(it=>keys(it).forEach(k=>add(k,it[0])));(p.no_stock||[]).forEach(b=>add(devNorm(b),''))});
    const h=new Set();for(const [k,ts] of own){h.add(hash(k).toString(36));for(const t of ts)if(t)h.add(hash(k+'|'+t).toString(36))}
    const m=new Map();RAW.forEach(p=>p.items.forEach(it=>[it[1],...it[2]].forEach(n=>{const w=devNorm(n).split(' ');if(w.length>1&&w[0].length>=4){if(!m.has(w[0]))m.set(w[0],new Set());m.get(w[0]).add(it[0])}})));
-   return [[...h].sort().join(' '),[...m].filter(([,v])=>v.size>=3).map(([w])=>w).sort()]});
+   const ns=new Map();RAW.forEach(p=>(p.no_stock||[]).forEach(b=>{const k=devNorm(b);if(k&&!ns.has(k))ns.set(k,b)}));
+   const nsb=[...ns].filter(([k])=>{const o=own.get(k);return o&&o.size===1&&o.has('')}).map(([,b])=>b).sort();
+   return [[...h].sort().join(' '),[...m].filter(([,v])=>v.size>=3).map(([w])=>w).sort(),nsb]});
   ok('public page: name hashes match the full key (build_page.py twin of norm/keys/hash)',exp[0]===pub.pool,`${exp[0].split(' ').length} vs ${pub.pool.split(' ').length}`);
   ok('public page: generic first words match the full key',JSON.stringify(exp[1])===JSON.stringify(pub.gen));
+  ok(`public page: no-stock brand names match the full key (${pub.nsb.length})`,JSON.stringify(exp[2])===JSON.stringify(pub.nsb));
   await c.close()}
  // Worker down: the start button says so and stays usable; once it's back, the game starts. One fetch per day.
  {const c=await b.newContext({viewport:{width:375,height:800}});const p=await c.newPage();DOWN=true;await p.goto(URL);

@@ -12,7 +12,11 @@ Files you own: config/categories.json, config/periods.json, data/prompts.json
 (downloaded, git-ignored).
 
 Adding or changing companies:
-1. Confirm the ticker is the listed company people mean, on a US exchange.
+1. Confirm the ticker is the listed company people mean. Prefer a US exchange;
+   a well-known company listed only abroad uses its home listing as Yahoo
+   spells it (NESN.SW, 7974.T), never its US over-the-counter ticker, unless that is its only listing
+   (Luckin, LKNCY) (see
+   docs/development.md "Stocks listed abroad").
    The display name is the brand people know ("Olive Garden (Darden)").
    Aliases are what people would type: brands, parent company, common
    spellings ("chilis", "maggianos", "brinker").

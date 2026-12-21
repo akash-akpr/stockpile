@@ -34,10 +34,12 @@ def norm(s):
 
 
 def keys(it):
-    """The page's keys(it): normalised name and aliases, plus the lowercased ticker if longer than 1."""
+    """The page's keys(it): normalised name and aliases, plus the ticker (lowercased, and normalised,
+    so "SHOP.TO" also matches as "shop to") if longer than 1."""
     k = {norm(it[1]), *map(norm, it[2])}
     if len(it[0]) > 1:
         k.add(it[0].lower())
+        k.add(norm(it[0]))
     return k
 
 
@@ -59,7 +61,8 @@ def b36(n):
 
 
 def shell(data):
-    """The public page's DATA: periods, pool hashes, generic words. No categories, answers or schedule."""
+    """The public page's DATA: periods, pool hashes, generic words, and the names of brands that are
+    only no-stock brands (not answers: "Nordstrom isn't a stock"). No categories, answers or schedule."""
     owners = {}
     for p in data["prompts"]:
         for it in p["items"]:
@@ -79,7 +82,15 @@ def shell(data):
                 if len(w) > 1 and len(w[0]) >= 4:
                     firsts.setdefault(w[0], set()).add(it[0])
     gen = sorted(w for w, ts in firsts.items() if len(ts) >= 3)
-    return {"periods": data["periods"], "pool": " ".join(sorted(pool)), "gen": gen}
+    # As the page's poolNS(): the first spelling seen per normalised brand, kept if no company has that name.
+    shown = {}
+    for p in data["prompts"]:
+        for b in p.get("no_stock", []):
+            k = norm(b)
+            if k and k not in shown:
+                shown[k] = b
+    nsb = sorted(b for k, b in shown.items() if owners.get(k) == {""})
+    return {"periods": data["periods"], "pool": " ".join(sorted(pool)), "gen": gen, "nsb": nsb}
 
 
 def main():

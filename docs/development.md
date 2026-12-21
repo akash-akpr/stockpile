@@ -9,11 +9,12 @@ There are two modes. **Daily**: everyone gets the same 5 categories each day, wi
 | Path | What it is |
 | --- | --- |
 | `src/index.html` | The game: one HTML file with all CSS and JS. The data goes in at the `/*__DATA__*/null` marker. |
-| `config/categories.json` | The category pool. Each has a `rule`, an optional `group` for the daily set (see [Daily set](#daily-set)) shown under the round title, a `no_stock` list of brands with no US-listed stock (private or listed abroad), written as players should see them ("M&M's", "OpenAI"), and companies with display names (brands people know), typing aliases, an optional `stretch` flag and an optional `relisted` flag (the ticker's price history starts later than the company was actually public, so its first trading day isn't an IPO date), and an optional `listed` date (the day a company that went public through a SPAC merger started trading as itself; periods starting before it are left out, since the ticker's earlier prices belong to the shell company). Both apply to the ticker in every category. The same ticker can appear in several categories with its own name and aliases there. |
+| `config/categories.json` | The category pool. Each has a `rule`, an optional `group` for the daily set (see [Daily set](#daily-set)) shown under the round title, a `no_stock` list of brands with no stock in the game (private, or listed somewhere the pool doesn't cover), written as players should see them ("M&M's", "OpenAI"), and companies with display names (brands people know), typing aliases, an optional `stretch` flag and an optional `relisted` flag (the ticker's price history starts later than the company was actually public, so its first trading day isn't an IPO date), and an optional `listed` date (the day a company that went public through a SPAC merger started trading as itself; periods starting before it are left out, since the ticker's earlier prices belong to the shell company). Both apply to the ticker in every category. The same ticker can appear in several categories with its own name and aliases there. |
 | `config/schedule.json` | The daily schedule: the 5 category ids for each date, written ahead by `scripts/schedule.py`. Days already in it never change (see [Daily set](#daily-set)). |
 | `config/periods.json` | The periods, written by `scripts/roll_periods.py`: one with `"mode": "daily"` ("Last 12 months", id `12m`, the daily game's only period) and the Vault's full years and 5-year span (`"mode": "vault"`). An optional `phrase` names a period inside a sentence ("the last 12 months"). |
 | `scripts/letters.py` | Fills letter categories ("Starts with C"): a category with a `letter` field lists no companies; the build adds every ticker in the pool whose company name or one of its brands starts with that letter, named like "Cheetos (PepsiCo)", plus the pool's no-stock brands with that letter. Used by `build_data.py` and `validate_categories.py`. Parent names come from the display names, with a short override list (`PARENT`) where that picks a brand. |
-| `scripts/fetch_prices.py` | Downloads daily prices from Yahoo Finance into `data/raw/` (git-ignored). |
+| `scripts/fetch_prices.py` | Downloads daily prices from Yahoo Finance into `data/raw/` (git-ignored), with dividend events, plus the daily exchange rate (`EURUSD=X` and so on) for every currency a stock in the pool is priced in. |
+| `scripts/fx.py` | Which exchange rates the pool needs, shared by the fetch, the build and the price snapshot (see [Stocks listed abroad](#stocks-listed-abroad)). |
 | `scripts/schedule.py` | Extends (`extend`), repairs (`repair`) and checks (`check`) `config/schedule.json`. |
 | `scripts/prices_snapshot.py` | Packs `data/raw/` into a reproducible snapshot, uploads it and pins it in `data/prices.lock.json`, or pulls the pinned one back (see [Price snapshot](#price-snapshot)). |
 | `data/prices.lock.json` | Which price snapshot `data/prompts.json` was built from: bucket, key, sha256, ticker count. Written by `prices_snapshot.py pack`. |
@@ -27,7 +28,7 @@ There are two modes. **Daily**: everyone gets the same 5 categories each day, wi
 | `scripts/validate_categories.py` | Checks the category config against downloaded prices: dead or delisted tickers, names or aliases that mean two companies in one round, and thin rounds. `--names` lists every ticker with Yahoo's name for it; `--no-prices` runs only the checks that don't need `data/raw/` (as CI does). Run after `make prices`; exits 1 on any FAIL. |
 | `scripts/analysis/balance.py` | Flags thin or lopsided rounds per category and period in `data/prompts.json` and compares returns and leverage with an older build. Run from the repo root after `make` (see below). |
 | `reports/balance/` | Saved balance reports. |
-| `dist/index.html` | The public page (not in git: `make` writes it, CI builds it). It carries no answers: each run's rounds come from the Worker (`/api/day/`, `/api/vault/`), so served from anywhere but stockpilegame.app it shows "Couldn't load today's set". It inlines only the periods and, for the cross-pool name check, hashes of every name (`DATA.pool`) plus the generic first words (`DATA.gen`). |
+| `dist/index.html` | The public page (not in git: `make` writes it, CI builds it). It carries no answers: each run's rounds come from the Worker (`/api/day/`, `/api/vault/`), so served from anywhere but stockpilegame.app it shows "Couldn't load today's set". It inlines only the periods and, for the cross-pool name check, hashes of every name (`DATA.pool`) plus the generic first words (`DATA.gen`) and the names of no-stock brands (`DATA.nsb`, not answers: "Nordstrom isn't a stock"). |
 | `dist/artifact.html` | The game with the whole answer key inlined and no dev panel, for running as a Claude artifact (which can't reach the Worker). Never deployed. |
 | `dist/dev.html` | The game with the whole answer key inlined, plus a dev panel. Not for players, never deployed. `make dev` serves it. |
 | `.github/workflows/checks.yml` | On every PR and push to main: the shrink guard against the base branch, the validator (`--no-prices`), the answer key against the pinned price snapshot (with the full validator; needs the Cloudflare R2 secrets), the page build and `tests/play.cjs`. |
@@ -119,15 +120,15 @@ The Vault plays the 5 most recent full calendar years one at a time, or all 5 to
 
 ## How scoring works
 
-- **Return:** the adjusted close on the period's last trading day divided by the adjusted close just before it starts, minus 1. Splits and dividends are included.
-- **Leverage:** average daily dollar volume in the period, ranked across every distinct ticker in the game (a ticker listed in several categories counts once): top 25% get 1x, the next 35% get 2x and the bottom 40% get 3x. This stands in for how famous a stock is until there are real answer counts, which would allow Krillion-style rarity scoring.
+- **Return:** the adjusted close on the period's last trading day divided by the adjusted close just before it starts, minus 1. Splits and dividends are included. Stocks listed abroad are converted to US dollars first (see [Stocks listed abroad](#stocks-listed-abroad)).
+- **Leverage:** average daily dollar volume in the period (for a stock listed abroad, its home exchange's volume in dollars), ranked across every distinct ticker in the game (a ticker listed in several categories counts once): top 25% get 1x, the next 35% get 2x and the bottom 40% get 3x. This stands in for how famous a stock is until there are real answer counts, which would allow Krillion-style rarity scoring.
 - **Payout per name:** `$2,500 × return × leverage`, rounded to the dollar, with a floor of −$2,500. Return and leverage belong to the ticker, so they're the same in every category that lists it.
 - **Going broke:** your money can't go below $0. A loss larger than what you have left takes only what is left, and hitting $0 ends the run and goes straight to the results. Simulated players follow the same rule.
 - **Stretch answers:** a company marked `stretch` is a looser fit for its category. It scores exactly like any other answer; the answer list just labels it "stretch".
-- **No-stock brands:** typing a brand on the round's `no_stock` list (brands with no US-listed stock, private or listed abroad) says "Heineken isn't a US-listed stock, so it can't count" and records nothing, which is different from a name that isn't on the list.
+- **No-stock brands:** typing a brand on the round's `no_stock` list (brands with no stock in the game, mostly private companies) says "Red Bull isn't a stock in the game, so it can't count" and records nothing, which is different from a name that isn't on the list. A guess that is exactly a no-stock brand from any other round (and no company's name anywhere) gets the same message, so Nordstrom needn't be listed in every round it could be typed in.
 - **Missing prices:** a company with no prices for a period (for example, it went public later) is left out of that period. The page still recognises its name and says why it can't count, such as "wasn't public yet in 2023", and records nothing. For a company marked `relisted` it says only that there are no prices for that period, since the first trading day isn't when it went public. A company with no prices for any period is dropped at build time.
 - **Letter rounds:** in a letter category ("Starts with C"), what you type has to start with the letter, so a ticker like PEP can't score there; a brand counts for the company that owns it (Cheetos for PepsiCo). There are 7: C, A, S, B, T, M and P, the letters with the most companies. Their answer lists are much longer than other rounds' (about 100 to 200).
-- **Name matching:** ticker, display name or alias, ignoring case, punctuation and "the". It also accepts a unique 4+ letter prefix, 1 to 2 typos on longer names, and a name followed by extra words ("diet coke", "coors light"), except a single word that starts many companies' names ("american", "first"). No-stock brands also match a unique 4+ letter start or their last word ("kaiser", "yankees"). Matching only looks at the current round's companies and no-stock brands, with two guards:
+- **Name matching:** ticker, display name or alias, ignoring case, punctuation and "the". It also accepts a unique 4+ letter prefix, 1 to 2 typos on longer names (two neighbouring letters swapped, "ceasars", count as one), and a name followed by extra words ("diet coke", "coors light"), except a single word that starts many companies' names ("american", "first"). No-stock brands also match a unique 4+ letter start or their last word ("kaiser", "yankees"). Matching only looks at the current round's companies and no-stock brands, with two guards:
   - A guess that is exactly the name, alias or ticker of another company, or a no-stock brand, anywhere in the pool is a miss, never a near match ("apple" is Apple, so it doesn't count as Applebee's). The one exception is when the near match is the same company (same ticker).
   - A typo match doesn't score straight away. It asks "Did you mean …?", and the player confirms with Enter on the empty box or a tap on the name. Typing anything else drops the question.
 
@@ -137,7 +138,60 @@ The Vault plays the 5 most recent full calendar years one at a time, or all 5 to
 
 On the public site, and in an artifact until 20 real scores exist for a day's set, period and stake, players are compared with 2,000 simulated players who name 1 to 4 mostly famous companies per round, and the page says so. The end screen leads with "Beat X% of … today" ("… on this set" in the Vault), and the share text says "Beat X% of players" (or "simulated players"). The simulated crowd plays the run's 5 categories; daily it is seeded by date and period, so a replay gets the same percentage, and in the Vault by the run's seed. When it runs as a Claude artifact (publish `dist/artifact.html`, which carries the whole key, since an artifact can't reach our Worker), each player's best score is saved through the artifact database (`scores/<user id>`, field `best_<date>_<period>_s<stake>`), and the comparison switches to real players at 20. Only the artifact build mentions real players; the public site always says the comparison is with simulated players. On claude.ai only people with edit access can save scores, so a public launch needs its own small backend for scores.
 
+## Usage dashboard
+
+`make dashboard` pulls the last 90 days of game events (Analytics Engine
+dataset `stockpile_events`, see worker/README.md) and daily site traffic from
+Cloudflare, writes `reports/analytics/dashboard.html` and opens it. It shows
+players per day, games, finishes and shares, returning players, guess
+outcomes, top misses (alias candidates), categories, a players table and the
+full guess log; click a player to filter the page to them.
+
+`make misses` writes `reports/analytics/misses-<date>.md`: the last 7 days'
+misses grouped by round and typed text, most players first, each with an idea
+for a fix (add a company that's already in another round, an alias for a
+close name, or "new?"), plus "Did you mean" offers players didn't take.
+Nothing is changed automatically: a person picks the fixes. The report holds
+what players typed, so it stays git-ignored; the repo is public, so a fix's
+PR names only what it adds, never the report. Options:
+`make misses ARGS="--days 30"`.
+
+### Weekly report
+
+`scripts/analytics/weekly.sh` runs `misses.py` and `dashboard.py --no-open`
+and posts a macOS notification. A LaunchAgent on the maintainer's Mac runs it
+from the main checkout every Monday at 9:07, logging to
+`reports/analytics/weekly.log`:
+
+```sh
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/app.stockpilegame.weekly.plist  # turn on
+launchctl kickstart gui/$(id -u)/app.stockpilegame.weekly                             # run now
+launchctl bootout gui/$(id -u)/app.stockpilegame.weekly                               # turn off
+```
+
+The plist runs `/bin/sh <checkout>/scripts/analytics/weekly.sh` with
+`StartCalendarInterval` Weekday 1, Hour 9, Minute 7. It needs the credentials
+in `~/.config/stockpile/cf.env`, which stay on that machine.
+
+It needs `CF_ACCOUNT_ID` and `CF_API_TOKEN` (Account Analytics: Read; Zone
+Analytics: Read adds traffic) in the environment or in
+`~/.config/stockpile/cf.env`. The output holds player IDs and typed guesses,
+so `reports/analytics/` is git-ignored: keep it on your machine and don't
+publish it. Options: `make dashboard ARGS="--days 30 --no-open"`.
+
+## Stocks listed abroad
+
+Most of the pool trades on US exchanges. About 100 well-known companies that don't (Nestlé, LVMH, Samsung, Nintendo, Hyundai, Inditex (Zara)) use their home listing, written as Yahoo spells it: `NESN.SW`, `MC.PA`, `005930.KS`, `7974.T`. Their US over-the-counter tickers (NSRGY and the like) trade a tenth as much or less, so ranked by dollar volume nearly all of them would be 3x, Nestlé included. A company whose only listing is a US over-the-counter ticker (Luckin Coffee, LKNCY) uses that.
+
+- **Prices:** `fetch_prices.py` reads each file's currency and downloads that currency's daily rate to US dollars (`CHFUSD=X`, `JPYUSD=X`, ...) into `data/raw/`. London prices are in pence (`GBp`) and are scaled to pounds. The rate files go into the price snapshot with the tickers.
+- **Conversion:** `build_data.py` dates each bar in the exchange's time zone and multiplies the close and adjusted close by that day's rate (the last one before it when currency markets were shut). Returns are what a US investor would have made: the stock's move times the currency's.
+- **Dividends:** for these stocks the build works out the adjusted close itself from the close and Yahoo's dividend events, because Yahoo's own adjusted close leaves dividends out for some foreign listings (Reckitt, `RKT.L`, in 2026: −14.5% instead of −7.5%).
+- **Leverage:** the home exchange's dollar volume, ranked with everyone else. Big names land where you'd expect (Nestlé, Samsung, Nintendo 1x; LVMH, Adidas, BMW 2x), but volume isn't fame: Heineken, H&M and Burberry trade lightly at home and pay 3x.
+- **Where they're answers:** a parent joins a category when one of its brands fits it ("Purina (Nestlé)" in Pets). In Made in Europe, Big in China, Made in Canada and Big in Latin America any brand the parent owns counts.
+- **Checks:** `validate_categories.py` fails a stock priced abroad whose rate file is missing or stale. To compare a conversion, check the stock's return against its US over-the-counter ticker over the same period; within a few percent is normal.
+
 ## Known limits
 
-- Companies come from a hand-picked list of current US listings. Delisted names (Skechers, Foot Locker, Walgreens) aren't in it.
+- Companies come from a hand-picked list of current listings: US exchanges, plus about 100 big companies listed only abroad. Delisted names (Skechers, Foot Locker, Walgreens) aren't in it.
+- Returns of stocks listed abroad use each exchange's own last close, so on a period's last day a Tokyo close comes about 14 hours before New York's. Their returns can differ by a few percent from their US over-the-counter tickers'.
 - Prices come from Yahoo Finance's unofficial chart endpoint, which may change without notice. The monthly refresh stops if more than 25 tickers fail to download.

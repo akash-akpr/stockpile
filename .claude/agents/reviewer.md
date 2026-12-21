@@ -25,7 +25,8 @@ Check:
   secret committed (data/raw/ stays git-ignored). The allowed calls are
   `fetch` of same-origin `/api/day/<date>` and `/api/vault/<period>` (puzzle
   data; dist/index.html must inline no answers, schedule or names, only
-  DATA.periods, DATA.pool hashes and DATA.gen) and sendBeacon to
+  DATA.periods, DATA.pool hashes, DATA.gen and DATA.nsb, the
+  no-stock brand names) and sendBeacon to
   same-origin `/api/event`, gated on the stockpilegame.app
   host: check it sends only the fields CLAUDE.md allows (the random
   `hr_uid` player ID, the per-game ID, and at most 40 characters of guess

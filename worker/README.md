@@ -34,7 +34,7 @@ when it is served from `stockpilegame.app`, so `dev.html`, `make dev` and
 
 Outcomes (`res`): `hit` scored, `ask` offered as "Did you mean…?",
 `confirm` that offer taken, `dup` already named, `miss` not on the list,
-`nostock` a known brand that isn't a US-listed stock, `gone` a company no
+`nostock` a known brand that isn't a stock in the game, `gone` a company no
 longer listed for this period, `letter` wrong first letter in a letter round.
 
 Columns: `blob1` event, `blob2` day, `blob3` period, `blob4` category,

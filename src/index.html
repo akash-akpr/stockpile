@@ -53,7 +53,7 @@ button.p{background:var(--fg);color:var(--bg);box-shadow:none;width:100%}
 h2.q{font-size:clamp(32px,min(13vw,calc(var(--vh)*9)),104px)}
 .clock{height:10px;background:color-mix(in srgb,var(--fg) 22%,transparent);margin:16px 0 14px}
 .clock i{display:block;height:100%;background:var(--fg);transform-origin:left;transition:transform .1s linear}
-input{width:100%;font:700 24px var(--sans);min-height:62px;border:0;border-radius:0;background:var(--fg);color:var(--bg);padding:0 16px}
+input{width:100%;font:700 clamp(18px,calc(7.8vw - 6px),30px) var(--sans);min-height:76px;border:0;border-radius:0;background:var(--fg);color:var(--bg);padding:0 20px}
 input::placeholder{color:var(--bg);opacity:.72}
 input:focus{outline:none}
 input.bad{animation:shake .25s var(--out)}
@@ -185,6 +185,7 @@ body:has(.sbar) #toast{bottom:calc(104px + env(safe-area-inset-bottom,0px))}
 .qh .secs{font-size:clamp(56px,calc(var(--vh)*30),150px);margin:0}
 .qh h2.q{font-size:clamp(26px,min(7vw,calc(var(--vh)*9)),56px)}
 .rule{font-size:15px;margin-top:6px}.clock{margin:10px 0}
+input{font-size:26px;min-height:60px}
 .board{max-height:none;overflow:visible}
 }
 /* desktop: wider page, two columns per screen (stacked on phones) */
@@ -201,6 +202,7 @@ h2,h2.q{font-size:clamp(72px,7.4vw,200px)}
 .intro .split{align-items:center;min-height:calc(100dvh - 220px)}
 .secs{font-size:clamp(180px,17vw,280px);margin-top:.12em}
 .play .clock{margin-top:0}
+input{font-size:clamp(28px,calc(3.2vw - 4px),40px);min-height:96px;padding:0 24px}
 .chips{max-height:calc(100dvh - 300px);overflow:auto}
 .board{max-height:calc(100dvh - 200px)}
 .rh{font-size:30px}
@@ -291,7 +293,8 @@ function sfx(kind){if(!SND)return;const C=window.AudioContext||window.webkitAudi
     info:()=>{n(660,0,.1,.12,'triangle')},
     broke:()=>{n(392,0,.2,.18,'triangle');n(330,.12,.2,.18,'triangle');n(247,.24,.5,.2,'triangle')}})[kind]()}catch(e){}}
 
-function keys(it){const k=new Set([norm(it[1]),...it[2].map(norm)]);if(it[0].length>1)k.add(it[0].toLowerCase());return k}
+// A ticker counts as typed ("brk-b") or as norm() leaves it ("brk b", "nesnsw" for NESN.SW), since every guess is normalised.
+function keys(it){const k=new Set([norm(it[1]),...it[2].map(norm)]);if(it[0].length>1){k.add(it[0].toLowerCase());k.add(norm(it[0]))}return k}
 // Words that begin the names of 3+ different companies in the pool ("american", "first", "united"): a guess
 // that only starts with one of these ("american express") must not count for a company named or aliased by it alone.
 let GEN=null;const gen=()=>GEN||(GEN=!FULL?new Set(DATA.gen||[]):(()=>{const m=new Map();RAW.forEach(p=>p.items.forEach(it=>[it[1],...it[2]].forEach(n=>{const w=norm(n).split(' ');
@@ -354,20 +357,28 @@ function setRounds(rounds,k,po){PER=k;const pd={...DATA.periods.find(x=>x.id===k
   PROMPTS=rounds.map(r=>({...r,y:lab,yin:pd.phrase||lab,start:pd.start,end:pd.end}));
   KEYS=PROMPTS.map(p=>[...p.items,...p.gone].map(it=>[...keys(it)]));TICK=PROMPTS.map(p=>[...p.items,...p.gone].map(it=>it[0]));
   NOSTOCK=PROMPTS.map(p=>p.no_stock.map(norm));CROWD=sim()}
-function lev(a,b){if(Math.abs(a.length-b.length)>2)return 9;const d=Array.from({length:b.length+1},(_,j)=>j);for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return d[b.length]}
+// Typos between two names: insertions, deletions, substitutions, and two neighbouring letters swapped ("ceasars"), each one edit.
+function lev(a,b){if(Math.abs(a.length-b.length)>2)return 9;let pp=null,p=Array.from({length:b.length+1},(_,j)=>j);
+  for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++){let v=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));
+    if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])v=Math.min(v,pp[j-2]+1);c[j]=v}pp=p;p=c}return p[b.length]}
 // Every name, alias and ticker in the whole pool and every no-stock brand, each with its owners (tickers; '' for a brand).
 let POOLK=null;const poolKeys=()=>POOLK||(POOLK=(()=>{const m=new Map(),add=(k,t)=>{if(k){if(!m.has(k))m.set(k,new Set());m.get(k).add(t)}};
   RAW.forEach(p=>{p.items.forEach(it=>keys(it).forEach(k=>add(k,it[0])));(p.no_stock||[]).forEach(b=>add(norm(b),''))});return m})());
-// owners(q): null, or {has(ticker)} if q is exactly a name, alias, ticker or brand somewhere in the pool.
-// The public page checks 32-bit hashes (DATA.pool), so about 1 guess in 140k collides; the worst case is a missed "Did you mean".
-// The public page ships no names, only DATA.pool: base-36 hash() of every pool key and of every
-// key|ticker pair, space-separated (scripts/build_page.py), which answers the same two questions.
-let PH=null;
-function owners(q){if(FULL){const o=poolKeys().get(q);return o?{has:t=>o.has(t)}:null}
-  const H=PH||(PH=new Set((DATA.pool||'').split(' ')));return H.has(hash(q).toString(36))?{has:t=>H.has(hash(q+'|'+t).toString(36))}:null}
+// Every no-stock brand in the pool, by its normalised name, as players see it ("Nordstrom").
+let POOLNS=null;const poolNS=()=>POOLNS||(POOLNS=(()=>{const m=new Map();RAW.forEach(p=>(p.no_stock||[]).forEach(b=>{const k=norm(b);if(k&&!m.has(k))m.set(k,b)}));return m})());
+// owners(q): null, or {has(ticker), brand} if q is exactly a name, alias, ticker or brand somewhere in the pool;
+// brand is the brand's name as players see it when q is only a no-stock brand (no company has that name).
+// The public page ships no company names, only DATA.pool: base-36 hash() of every pool key and of every
+// key|ticker pair, space-separated (scripts/build_page.py), which answers the same questions, and DATA.nsb,
+// the brand-only names. 32-bit hashes: about 1 guess in 140k collides; the worst case is a missed "Did you mean".
+let PH=null,NSB=null;
+function owners(q){if(FULL){const o=poolKeys().get(q);return o?{has:t=>o.has(t),brand:o.size===1&&o.has('')?poolNS().get(q):null}:null}
+  const H=PH||(PH=new Set((DATA.pool||'').split(' '))),B=NSB||(NSB=new Map((DATA.nsb||[]).map(b=>[norm(b),b])));
+  return H.has(hash(q).toString(36))?{has:t=>H.has(hash(q+'|'+t).toString(36)),brand:B.get(q)||null}:null}
 // Matching is scoped to the current round: its companies (KEYS[S.i], tickers TICK[S.i]) and no-stock brands (NOSTOCK[S.i]).
 // Returns {i} for a company (i >= items.length means no prices this period), {i, ask:1} for a near miss to confirm
-// ("Did you mean…?"), {ns} for a no-stock brand, or null.
+// ("Did you mean…?"), {ns} for a no-stock brand of this round, {nb} for one listed in another round (a brand that is
+// no company's name anywhere, so it can't be a stock in this round either), or null.
 // A guess that is exactly another company's or brand's name somewhere in the pool ("apple" is Apple, not Applebee's)
 // never counts as a near miss: it's a miss, unless the near match is that same company (same ticker).
 function match(raw,K=KEYS[S.i],N=NOSTOCK[S.i],T=TICK[S.i]){
@@ -375,7 +386,8 @@ function match(raw,K=KEYS[S.i],N=NOSTOCK[S.i],T=TICK[S.i]){
   let i=K.findIndex(ks=>ks.includes(q));if(i>=0)return {i};
   let n=N.indexOf(q);if(n>=0)return {ns:n};
   const own=owners(q),r=near(q,K,N);
-  if(own)return r&&r.i!==undefined&&own.has(T[r.i])?{i:r.i}:null;
+  if(own){if(r&&r.i!==undefined&&own.has(T[r.i]))return {i:r.i};
+    return own.brand?{nb:own.brand}:null}
   return r}
 // Everything short of an exact name: prefixes, extra words, short forms and typos.
 function near(q,K,N){
@@ -475,7 +487,7 @@ function submit(){
   // Letter rounds: what you type has to start with the letter, so a ticker like PEP can't score in "Starts with C".
   if(P.letter&&!norm(raw).startsWith(P.letter.toLowerCase()))return gev('letter',raw),bad(`This round it has to start with ${P.letter}`);
   if(!r)return gev('miss',raw),bad(`“${raw.trim().slice(0,30)}” isn't on our list for this round`);
-  if(r.ns!==undefined)return gev('nostock',raw),info(`${P.no_stock[r.ns]} isn't a US-listed stock, so it can't count`);
+  if(r.ns!==undefined||r.nb)return gev('nostock',raw),info(`${r.nb||P.no_stock[r.ns]} isn't a stock in the game, so it can't count`);
   const i=r.i;if(i>=P.items.length)return gev('gone',raw),info(goneMsg(P.gone[i-P.items.length],P));
   const it=P.items[i];
   if(S.picks[S.i].includes(i))return gev('dup',raw,it[0]),bad(`You already have ${it[1]}`);
