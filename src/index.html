@@ -370,7 +370,7 @@ let POOLNS=null;const poolNS=()=>POOLNS||(POOLNS=(()=>{const m=new Map();RAW.for
 // brand is the brand's name as players see it when q is only a no-stock brand (no company has that name).
 // The public page ships no company names, only DATA.pool: base-36 hash() of every pool key and of every
 // key|ticker pair, space-separated (scripts/build_page.py), which answers the same questions, and DATA.nsb,
-// the brand-only names. 32-bit hashes: about 1 guess in 140k collides; the worst case is a missed "Did you mean".
+// the brand-only names. 32-bit hashes: about 1 guess in 300k collides; the worst case is a missed "Did you mean".
 let PH=null,NSB=null;
 function owners(q){if(FULL){const o=poolKeys().get(q);return o?{has:t=>o.has(t),brand:o.size===1&&o.has('')?poolNS().get(q):null}:null}
   const H=PH||(PH=new Set((DATA.pool||'').split(' '))),B=NSB||(NSB=new Map((DATA.nsb||[]).map(b=>[norm(b),b])));
