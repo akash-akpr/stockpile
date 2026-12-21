@@ -49,6 +49,26 @@ ok('bad link: redirect to the game', res.status === 302 && res.headers.get('loca
 res = await worker.fetch(new Request('https://stockpilegame.app/r/' + samples.win, { method: 'POST' }), {}, ctx);
 ok('POST link: 405', res.status === 405);
 
+// Usage events: what the Worker keeps from a beacon.
+const rows = [];
+const env = { EVENTS: { writeDataPoint: d => rows.push(d) } };
+const post = (body, origin = 'https://stockpilegame.app') => worker.fetch(new Request('https://stockpilegame.app/api/event',
+  { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers: { Origin: origin } }), env, ctx);
+const U = '0123456789abcdef', G = 'fedcba9876543210';
+res = await post({ t: 'guess', u: U, gm: G, day: '2026-12-20', per: '12m', cat: 'semis', r: 2, q: '  nvidia\n corp ', res: 'hit', tk: 'NVDA', s: 7 });
+ok('guess event: 204', res.status === 204);
+const row = rows.at(-1);
+ok('guess indexed by player', row.indexes[0] === U, JSON.stringify(row.indexes));
+ok('guess columns', JSON.stringify(row.blobs) === JSON.stringify(['guess', '2026-12-20', '12m', 'semis', U, G, 'nvidia corp', 'hit', 'NVDA']), JSON.stringify(row.blobs));
+ok('guess seconds', row.doubles[6] === 7 && row.doubles[0] === 2, JSON.stringify(row.doubles));
+await post({ t: 'guess', u: 'not-an-id', gm: G, q: 'x'.repeat(80), res: 'nope', tk: '<b>' });
+const junk = rows.at(-1);
+ok('bad id, outcome and ticker dropped; text cut to 40', junk.blobs[4] === '' && junk.blobs[7] === '' && junk.blobs[8] === '' && junk.blobs[6].length === 40 && junk.indexes[0] === 'guess', JSON.stringify(junk));
+await post({ t: 'round', u: U, q: 'should not be kept', r: 1 });
+ok('typed text only kept on guess events', rows.at(-1).blobs[6] === '');
+ok('unknown event: 400', (await post({ t: 'other', u: U })).status === 400);
+ok('other origin: 403', (await post({ t: 'guess', u: U }, 'https://evil.example')).status === 403);
+
 for (const [k, s] of Object.entries(samples)) {
   const t = performance.now(), b = await card(parse(s)), ms = performance.now() - t;
   console.log(`     ${k}: ${b.length} bytes in ${ms.toFixed(1)} ms`);

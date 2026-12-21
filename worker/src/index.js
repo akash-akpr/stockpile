@@ -2,15 +2,19 @@
 //
 // Usage events. The page sends small JSON beacons to /api/event on
 // stockpilegame.app (see CLAUDE.md). Each event becomes one row in Workers
-// Analytics Engine. Nothing identifies a player: no cookies, no IP, no user ID,
-// and only the fields below are kept. Anything else is dropped.
+// Analytics Engine. Each event carries a random player ID the page keeps in
+// localStorage (u) and a random per-game ID (gm); guess events carry the text
+// typed (q, at most 40 characters). No cookies and no IP are kept, and only the
+// fields below are kept. Anything else is dropped.
 import { handle as share } from './share.js';
 
-const TYPES = new Set(['start', 'round', 'finish', 'share', 'again']);
+const TYPES = new Set(['start', 'round', 'guess', 'finish', 'share', 'again']);
 const ORIGIN = 'https://stockpilegame.app';
 const MAX_BYTES = 512;
 
 const str = (v, re) => (typeof v === 'string' && re.test(v) ? v : '');
+// Typed text: control characters removed, spaces collapsed, at most 40 characters.
+const text = v => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) : '');
 const num = (v, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : 0);
 
 export function parse(body) {
@@ -19,6 +23,8 @@ export function parse(body) {
   if (!e || typeof e !== 'object' || !TYPES.has(e.t)) return null;
   return {
     t: e.t,
+    u: str(e.u, /^[0-9a-f]{16}$/),
+    gm: str(e.gm, /^[0-9a-f]{16}$/),
     day: str(e.day, /^\d{4}-\d{2}-\d{2}$/),
     per: str(e.per, /^[\w-]{1,24}$/),
     cat: str(e.cat, /^[\w-]{1,48}$/),
@@ -28,6 +34,10 @@ export function parse(body) {
     bank: num(e.bank, 0, 1e8),
     broke: num(e.broke, 0, 10),
     d7: num(e.d7, 0, 7),
+    q: e.t === 'guess' ? text(e.q) : '',
+    res: str(e.res, /^(hit|ask|confirm|dup|miss|nostock|gone|letter)$/),
+    tk: str(e.tk, /^[A-Z0-9.\-]{1,12}$/),
+    s: num(e.s, 0, 600),
   };
 }
 
@@ -44,9 +54,10 @@ export default {
     const e = parse(body);
     if (!e) return new Response(null, { status: 400 });
     env.EVENTS.writeDataPoint({
-      indexes: [e.t],
-      blobs: [e.t, e.day, e.per, e.cat],
-      doubles: [e.r, e.n, e.g, e.bank, e.broke, e.d7],
+      // Indexed by player, so sampling keeps or drops a player's events together.
+      indexes: [e.u || e.t],
+      blobs: [e.t, e.day, e.per, e.cat, e.u, e.gm, e.q, e.res, e.tk],
+      doubles: [e.r, e.n, e.g, e.bank, e.broke, e.d7, e.s],
     });
     return new Response(null, { status: 204 });
   },

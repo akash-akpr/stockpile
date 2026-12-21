@@ -22,8 +22,12 @@ Check:
   raw input; no external scripts, trackers or third-party requests; nothing
   secret committed (data/raw/ stays git-ignored). The one allowed call is
   sendBeacon to same-origin `/api/event`, gated on the stockpilegame.app
-  host: check it sends no cookies, IDs or typed text, and that a failed
-  send can't break the game.
+  host: check it sends only the fields CLAUDE.md allows (the random
+  `hr_uid` player ID, the per-game ID, and at most 40 characters of guess
+  text on `guess` events), no cookies or other player input, and that a
+  failed send or a localStorage error can't break the game. The owner
+  decided on 2026-12-20 that players don't need a notice for this, and that
+  guess text is kept on every outcome; don't block on either.
 - Honesty: the page never presents simulated players as real ones, never
   reads as investment advice, and "better than X%" says who X% is.
 - Scope: no unrelated changes, no new dependency the coordinator didn't approve,

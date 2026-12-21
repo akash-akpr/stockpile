@@ -30,10 +30,12 @@ Ask the user before republishing the live game or changing scoring rules.
 
 - `make` rebuilds data/prompts.json and dist/index.html. Never hand-edit those two.
 - The page stays one self-contained HTML file: no external scripts, fonts,
-  trackers or third-party requests. One exception: anonymous game events sent
+  trackers or third-party requests. One exception: pseudonymous game events sent
   with `navigator.sendBeacon` to our own `/api/event`, only when
-  `location.hostname` is `stockpilegame.app`. No cookies, no user ID, nothing
-  the player types; a failed send never affects the game. dev.html, local
+  `location.hostname` is `stockpilegame.app`. Events carry a random player
+  ID kept in localStorage (no cookie, no IP, no account) and a per-game ID,
+  and `guess` events carry what the player typed, cut to 40 characters
+  (decided 2026-12-20). A failed send never affects the game. dev.html, local
   serving and tests/play.cjs send nothing. See docs/roadmap.md "Usage
   analytics".
   Share links (`stockpilegame.app/r/...`) are not requests from the page: the

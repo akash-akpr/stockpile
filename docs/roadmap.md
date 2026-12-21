@@ -331,7 +331,7 @@ All five "Now" items from the 2026-12-17 review, in one PR.
   any score. Fine for fun; see "Keep the answer key out of the page" for
   signing results if that ever matters.
 
-### Usage analytics: page views and anonymous game events *(In review)*
+### Usage analytics: page views and pseudonymous game events *(In review)*
 
 - **Why:** we can't see how many people play, finish all five rounds, share
   or come back, or which categories stump players. game-balance has only
@@ -346,9 +346,13 @@ All five "Now" items from the 2026-12-17 review, in one PR.
     Pages keeps serving the page) writing to Workers Analytics Engine. The
     page sends `navigator.sendBeacon` events: `start` (day, period),
     `round_end` (category id, answer count, round result), `finish` (total),
-    `share`, `again`. No cookies, no user ID, no IP stored, no typed names.
-    For returns, send a coarse count the page keeps locally (days played in
-    the last 7), not an identifier.
+    `share`, `again`. No cookies, no IP stored. For returns, send a coarse
+    count the page keeps locally (days played in the last 7).
+  - Changed 2026-12-20 (user decision): every event now carries a random
+    player ID kept in localStorage and a per-game ID, and a `guess` event
+    logs each guess as typed (40 characters at most) with its outcome and
+    matched ticker, so we can see what each player guesses. See
+    `worker/README.md` for columns and queries.
   - Only `location.hostname === 'stockpilegame.app'` sends. dev.html, local
     serving and tests/play.cjs send nothing, and a failed send is ignored.
   - The CLAUDE.md page rule allows exactly this call (changed 2026-12-17).
