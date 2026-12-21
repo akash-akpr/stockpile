@@ -381,6 +381,17 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
   DAYDELAY=800;await p.goto(URL);await save();await p.reload();await p.waitForSelector('#total',{timeout:8000}).catch(()=>{});
   ok('returning player, hands off: the saved result reopens by itself',(await p.textContent('#total').catch(()=>'')).includes('12,345'));
   DAYDELAY=0;await c.close()}
+ // Start in the Vault, then try to switch to Daily while its rounds load: the mode buttons are locked, so the
+ // Vault run starts as a Vault run, and nothing is saved as today's Daily.
+ {const c=await b.newContext({viewport:{width:1280,height:900}});const p=await c.newPage();await p.goto(URL);
+  await p.click('#modes button[data-k=vault]');VAULTDELAY=1500;await p.click('#go');
+  const locked=await p.isDisabled('#modes button[data-k=daily]');
+  await p.click('#modes button[data-k=daily]',{force:true,timeout:1000}).catch(()=>{});
+  await p.waitForSelector('#q',{timeout:8000}).catch(()=>{});VAULTDELAY=0;
+  const st={k:await p.textContent('#stage .k').catch(()=>'')};
+  ok('loading: mode buttons locked while Start loads',locked);
+  ok('loading: a mode tap mid-load doesn\'t change the run (Vault stays Vault)',/^Round 1 of 5 · Vault/.test(st.k.trim()),JSON.stringify(st));
+  await c.close()}
  await b.close();
  const fails=res.filter(r=>r[0]==='FAIL').length,warns=res.filter(r=>r[0]==='WARN').length;
  console.log(`FAILS ${fails} of ${res.length} checks, ${warns} warnings. Screenshots in ${SHOTS}`);

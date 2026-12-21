@@ -66,7 +66,8 @@ jobs:
           cp dist/index.html _site/index.html
           test ! -e _site/dev.html && test ! -e _site/artifact.html
           # The public page must carry no answers (only periods, name hashes and generic words).
-          ! grep -q -e '"prompts"' -e '"schedule"' -e '"items"' -e '"paths"' _site/index.html
+          # Check only the inlined DATA line, so a word in the page's code can't trip it.
+          grep '^const DATA=' _site/index.html | python3 -c 'import json,sys; l=sys.stdin.read(); d=json.loads(l[len("const DATA="):].strip().rstrip(";")); assert sorted(d)==["gen","periods","pool"], sorted(d)'
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

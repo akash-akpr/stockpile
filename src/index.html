@@ -428,9 +428,13 @@ function intro(){
   pick('modes',k=>{MODE=k});pick('pers',k=>{VPER=k});
   // Today's Daily already finished: the button reopens that result instead of starting over.
   // Rounds come from the Worker on the public site: the button waits, and says so if they can't be loaded.
-  $('go').onclick=async()=>{const g=$('go'),t=g.textContent;if(g.disabled)return;TURN++;g.disabled=true;g.textContent='Loading…';$('lerr').hidden=true;
-    try{if(!V&&doneToday()&&await loadRun()){shown=S.bank;$('bank').textContent=fmt(S.bank);end(true);return}await load()}
-    catch(e){g.disabled=false;g.textContent=t;$('lerr').hidden=false;g.focus();return}
+  // While the rounds load, the mode and period buttons are locked, and a result that lands after the player
+  // somehow moved on (TURN changed) is dropped, so a run never starts in a mode the screen no longer shows.
+  $('go').onclick=async()=>{const g=$('go'),t=g.textContent;if(g.disabled)return;const turn=++TURN;g.disabled=true;g.textContent='Loading…';$('lerr').hidden=true;
+    const lock=on=>document.querySelectorAll('#modes button,#pers button').forEach(b=>b.disabled=on);lock(true);
+    try{if(!V&&doneToday()&&await loadRun()){if(turn!==TURN)return;shown=S.bank;$('bank').textContent=fmt(S.bank);end(true);return}await load()}
+    catch(e){if(turn!==TURN)return;lock(false);g.disabled=false;g.textContent=t;$('lerr').hidden=false;g.focus();return}
+    if(turn!==TURN)return;
     S=fresh();S.phase='play';GAME=LIVE?rid():'';ev('start',{d7:d7()});play()};}
 
 function play(){
@@ -600,9 +604,11 @@ function saveRun(){if(MODE!=='daily')return;try{const o=JSON.parse(localStorage.
   localStorage.setItem(SAVE,JSON.stringify({day:DAY,per:PER,bank:S.bank,broke:S.broke,picks:PROMPTS.map((p,k)=>(S.picks[k]||[]).map(i=>p.items[i][0])),amt:S.amt,at:S.at}))}catch(e){}}
 function doneToday(){try{const o=JSON.parse(localStorage.getItem(SAVE)||'null');return !!o&&o.day===today()&&o.per===DAILY.id}catch(e){return false}}
 async function loadRun(){try{const o=JSON.parse(localStorage.getItem(SAVE)||'null'),d=today();if(!o||o.day!==d||o.per!==DAILY.id)return false;
-  MODE='daily';DAY=d;await load();
+  // Check the save's shape before touching MODE, DAY or PROMPTS, so a bad save changes nothing.
   const num=a=>Array.isArray(a)&&a.every(v=>Array.isArray(v)&&v.every(Number.isFinite));
-  if(!Array.isArray(o.picks)||o.picks.length!==PROMPTS.length||!num(o.amt)||!num(o.at)||!Number.isFinite(o.bank)||!Number.isInteger(o.broke))return false;
+  if(!Array.isArray(o.picks)||!num(o.amt)||!num(o.at)||!Number.isFinite(o.bank)||!Number.isInteger(o.broke))return false;
+  MODE='daily';DAY=d;await load();
+  if(o.picks.length!==PROMPTS.length)return false;
   const picks=o.picks.map((p,k)=>(Array.isArray(p)?p:[]).map(t=>PROMPTS[k].items.findIndex(it=>it[0]===t)));
   if(picks.some((p,k)=>p.includes(-1)||p.length!==(o.amt[k]||[]).length))return false;
   S={...fresh(),i:o.broke>=0?o.broke:PROMPTS.length-1,bank:o.bank,broke:o.broke,picks,amt:o.amt,at:o.at,phase:'end'};return true}catch(e){return false}}
