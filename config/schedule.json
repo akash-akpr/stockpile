@@ -1,0 +1,775 @@
+{
+ "days": {
+  "2026-12-01": [
+   "car-brands",
+   "stores",
+   "letter-m",
+   "video-games",
+   "ways-to-pay"
+  ],
+  "2026-12-02": [
+   "chips",
+   "day-out",
+   "number-name",
+   "pay-monthly",
+   "word-tickers"
+  ],
+  "2026-12-03": [
+   "cleaning",
+   "road-trip",
+   "nuclear",
+   "super-bowl",
+   "diet-wellness"
+  ],
+  "2026-12-04": [
+   "phone-internet",
+   "movies",
+   "med-devices",
+   "letter-c",
+   "letter-t"
+  ],
+  "2026-12-05": [
+   "letter-s",
+   "hardware-store",
+   "travel",
+   "apps",
+   "online-shopping"
+  ],
+  "2026-12-06": [
+   "snacks",
+   "color-name",
+   "computers",
+   "defense",
+   "advertising"
+  ],
+  "2026-12-07": [
+   "characters",
+   "canada",
+   "pizza-night",
+   "drug-brands",
+   "banks"
+  ],
+  "2026-12-08": [
+   "europe",
+   "style",
+   "metals",
+   "named-after-place",
+   "sneakers"
+  ],
+  "2026-12-09": [
+   "cybersecurity",
+   "health-care",
+   "kitchen",
+   "streaming",
+   "animal-logos"
+  ],
+  "2026-12-10": [
+   "home-buying",
+   "before-1900",
+   "ways-to-pay",
+   "china",
+   "ai"
+  ],
+  "2026-12-11": [
+   "news",
+   "farm",
+   "crypto",
+   "mascots",
+   "pantry"
+  ],
+  "2026-12-12": [
+   "outdoors",
+   "letter-m",
+   "everyday-words",
+   "ipo-2020s",
+   "home-services"
+  ],
+  "2026-12-13": [
+   "drinks",
+   "insurance",
+   "phone-internet",
+   "eyes-teeth",
+   "space"
+  ],
+  "2026-12-14": [
+   "power-company",
+   "pets",
+   "big-machines",
+   "beauty",
+   "meat-dairy"
+  ],
+  "2026-12-15": [
+   "coffee-tea",
+   "work-software",
+   "ballpark",
+   "chips",
+   "landlords"
+  ],
+  "2026-12-16": [
+   "letter-a",
+   "frozen-aisle",
+   "pay-monthly",
+   "toys",
+   "food"
+  ],
+  "2026-12-17": [
+   "things-that-fly",
+   "stores",
+   "named-after",
+   "wall-street",
+   "pizza-night"
+  ],
+  "2026-12-18": [
+   "pro-sports",
+   "getting-hired",
+   "mall",
+   "oil-gas",
+   "thanksgiving"
+  ],
+  "2026-12-19": [
+   "dessert",
+   "luxury",
+   "sin-stocks",
+   "lab-inventions",
+   "furniture"
+  ],
+  "2026-12-20": [
+   "gas-station",
+   "music",
+   "gadgets",
+   "diet-wellness",
+   "condiments"
+  ],
+  "2026-12-21": [
+   "social",
+   "back-to-school",
+   "clean-energy",
+   "vegas",
+   "letter-b"
+  ],
+  "2026-12-22": [
+   "car-brands",
+   "breakfast",
+   "internet-plumbing",
+   "computers",
+   "letter-p"
+  ],
+  "2026-12-23": [
+   "shipping",
+   "car-care",
+   "fitness",
+   "day-out",
+   "drug-brands"
+  ],
+  "2026-12-24": [
+   "side-hustle",
+   "video-games",
+   "latam",
+   "travel",
+   "online-shopping"
+  ],
+  "2026-12-25": [
+   "nuclear",
+   "medicine-cabinet",
+   "health-care",
+   "color-name",
+   "apps"
+  ],
+  "2026-12-26": [
+   "news",
+   "med-devices",
+   "characters",
+   "before-1900",
+   "animal-logos"
+  ],
+  "2026-12-27": [
+   "snacks",
+   "grocery-stores",
+   "word-tickers",
+   "cleaning",
+   "super-bowl"
+  ],
+  "2026-12-28": [
+   "one-letter",
+   "drinks",
+   "eyes-teeth",
+   "ai",
+   "pantry"
+  ],
+  "2026-12-29": [
+   "crypto",
+   "hardware-store",
+   "pets",
+   "streaming",
+   "phone-internet"
+  ],
+  "2026-12-30": [
+   "europe",
+   "defense",
+   "movies",
+   "farm",
+   "everyday-words"
+  ],
+  "2026-12-31": [
+   "insurance",
+   "cybersecurity",
+   "named-after-place",
+   "coffee-tea",
+   "mascots"
+  ],
+  "2027-01-01": [
+   "number-name",
+   "style",
+   "metals",
+   "things-that-fly",
+   "road-trip"
+  ],
+  "2027-01-02": [
+   "kitchen",
+   "work-software",
+   "toys",
+   "letter-c",
+   "ipo-2020s"
+  ],
+  "2027-01-03": [
+   "beauty",
+   "landlords",
+   "banks",
+   "sneakers",
+   "letter-s"
+  ],
+  "2027-01-04": [
+   "letter-m",
+   "advertising",
+   "pro-sports",
+   "sin-stocks",
+   "frozen-aisle"
+  ],
+  "2027-01-05": [
+   "thanksgiving",
+   "wall-street",
+   "canada",
+   "ballpark",
+   "home-services"
+  ],
+  "2027-01-06": [
+   "outdoors",
+   "dessert",
+   "luxury",
+   "music",
+   "stores"
+  ],
+  "2027-01-07": [
+   "meat-dairy",
+   "internet-plumbing",
+   "food",
+   "home-buying",
+   "oil-gas"
+  ],
+  "2027-01-08": [
+   "clean-energy",
+   "condiments",
+   "diet-wellness",
+   "letter-b",
+   "mall"
+  ],
+  "2027-01-09": [
+   "fitness",
+   "pizza-night",
+   "car-brands",
+   "big-machines",
+   "drug-brands"
+  ],
+  "2027-01-10": [
+   "gas-station",
+   "chips",
+   "animal-logos",
+   "furniture",
+   "social"
+  ],
+  "2027-01-11": [
+   "color-name",
+   "word-tickers",
+   "snacks",
+   "medicine-cabinet",
+   "letter-a"
+  ],
+  "2027-01-12": [
+   "space",
+   "letter-t",
+   "characters",
+   "vegas",
+   "before-1900"
+  ],
+  "2027-01-13": [
+   "lab-inventions",
+   "named-after",
+   "drinks",
+   "breakfast",
+   "eyes-teeth"
+  ],
+  "2027-01-14": [
+   "car-care",
+   "power-company",
+   "nuclear",
+   "ways-to-pay",
+   "pets"
+  ],
+  "2027-01-15": [
+   "insurance",
+   "news",
+   "china",
+   "hardware-store",
+   "grocery-stores"
+  ],
+  "2027-01-16": [
+   "back-to-school",
+   "cybersecurity",
+   "super-bowl",
+   "pantry",
+   "road-trip"
+  ],
+  "2027-01-17": [
+   "coffee-tea",
+   "cleaning",
+   "video-games",
+   "things-that-fly",
+   "streaming"
+  ],
+  "2027-01-18": [
+   "pay-monthly",
+   "computers",
+   "ipo-2020s",
+   "toys",
+   "gadgets"
+  ],
+  "2027-01-19": [
+   "shipping",
+   "farm",
+   "frozen-aisle",
+   "style",
+   "ai"
+  ],
+  "2027-01-20": [
+   "defense",
+   "travel",
+   "sin-stocks",
+   "canada",
+   "thanksgiving"
+  ],
+  "2027-01-21": [
+   "landlords",
+   "everyday-words",
+   "movies",
+   "phone-internet",
+   "europe"
+  ],
+  "2027-01-22": [
+   "mascots",
+   "ballpark",
+   "work-software",
+   "metals",
+   "named-after-place"
+  ],
+  "2027-01-23": [
+   "dessert",
+   "side-hustle",
+   "luxury",
+   "apps",
+   "internet-plumbing"
+  ],
+  "2027-01-24": [
+   "latam",
+   "banks",
+   "online-shopping",
+   "home-services",
+   "fitness"
+  ],
+  "2027-01-25": [
+   "meat-dairy",
+   "kitchen",
+   "beauty",
+   "day-out",
+   "letter-m"
+  ],
+  "2027-01-26": [
+   "one-letter",
+   "number-name",
+   "pizza-night",
+   "home-buying",
+   "music"
+  ],
+  "2027-01-27": [
+   "social",
+   "health-care",
+   "medicine-cabinet",
+   "before-1900",
+   "advertising"
+  ],
+  "2027-01-28": [
+   "letter-t",
+   "letter-s",
+   "letter-p",
+   "vegas",
+   "named-after"
+  ],
+  "2027-01-29": [
+   "diet-wellness",
+   "drug-brands",
+   "car-brands",
+   "food",
+   "oil-gas"
+  ],
+  "2027-01-30": [
+   "car-care",
+   "animal-logos",
+   "letter-c",
+   "lab-inventions",
+   "breakfast"
+  ],
+  "2027-01-31": [
+   "snacks",
+   "mall",
+   "sneakers",
+   "pro-sports",
+   "color-name"
+  ],
+  "2027-02-01": [
+   "wall-street",
+   "stores",
+   "news",
+   "gas-station",
+   "grocery-stores"
+  ],
+  "2027-02-02": [
+   "cybersecurity",
+   "letter-b",
+   "toys",
+   "letter-a",
+   "things-that-fly"
+  ],
+  "2027-02-03": [
+   "road-trip",
+   "china",
+   "eyes-teeth",
+   "outdoors",
+   "characters"
+  ],
+  "2027-02-04": [
+   "big-machines",
+   "video-games",
+   "canada",
+   "computers",
+   "streaming"
+  ],
+  "2027-02-05": [
+   "movies",
+   "thanksgiving",
+   "drinks",
+   "ai",
+   "hardware-store"
+  ],
+  "2027-02-06": [
+   "getting-hired",
+   "insurance",
+   "everyday-words",
+   "coffee-tea",
+   "europe"
+  ],
+  "2027-02-07": [
+   "dessert",
+   "ballpark",
+   "style",
+   "work-software",
+   "side-hustle"
+  ],
+  "2027-02-08": [
+   "furniture",
+   "travel",
+   "ipo-2020s",
+   "luxury",
+   "ways-to-pay"
+  ],
+  "2027-02-09": [
+   "metals",
+   "sin-stocks",
+   "back-to-school",
+   "home-services",
+   "super-bowl"
+  ],
+  "2027-02-10": [
+   "mascots",
+   "pay-monthly",
+   "landlords",
+   "kitchen",
+   "beauty"
+  ],
+  "2027-02-11": [
+   "meat-dairy",
+   "defense",
+   "medicine-cabinet",
+   "music",
+   "day-out"
+  ],
+  "2027-02-12": [
+   "banks",
+   "pets",
+   "clean-energy",
+   "frozen-aisle",
+   "health-care"
+  ],
+  "2027-02-13": [
+   "farm",
+   "oil-gas",
+   "chips",
+   "pantry",
+   "gadgets"
+  ],
+  "2027-02-14": [
+   "letter-m",
+   "space",
+   "vegas",
+   "car-care",
+   "apps"
+  ],
+  "2027-02-15": [
+   "word-tickers",
+   "fitness",
+   "condiments",
+   "letter-s",
+   "drug-brands"
+  ],
+  "2027-02-16": [
+   "pizza-night",
+   "mall",
+   "one-letter",
+   "breakfast",
+   "stores"
+  ],
+  "2027-02-17": [
+   "things-that-fly",
+   "nuclear",
+   "cleaning",
+   "color-name",
+   "home-buying"
+  ],
+  "2027-02-18": [
+   "advertising",
+   "letter-b",
+   "food",
+   "social",
+   "gas-station"
+  ],
+  "2027-02-19": [
+   "snacks",
+   "power-company",
+   "named-after",
+   "latam",
+   "letter-t"
+  ],
+  "2027-02-20": [
+   "pro-sports",
+   "car-brands",
+   "phone-internet",
+   "toys",
+   "crypto"
+  ],
+  "2027-02-21": [
+   "hardware-store",
+   "med-devices",
+   "eyes-teeth",
+   "letter-c",
+   "coffee-tea"
+  ],
+  "2027-02-22": [
+   "shipping",
+   "characters",
+   "work-software",
+   "letter-p",
+   "news"
+  ],
+  "2027-02-23": [
+   "before-1900",
+   "canada",
+   "luxury",
+   "ballpark",
+   "number-name"
+  ],
+  "2027-02-24": [
+   "road-trip",
+   "video-games",
+   "thanksgiving",
+   "everyday-words",
+   "big-machines"
+  ],
+  "2027-02-25": [
+   "metals",
+   "ai",
+   "animal-logos",
+   "letter-a",
+   "outdoors"
+  ],
+  "2027-02-26": [
+   "computers",
+   "ways-to-pay",
+   "online-shopping",
+   "travel",
+   "cybersecurity"
+  ],
+  "2027-02-27": [
+   "diet-wellness",
+   "meat-dairy",
+   "day-out",
+   "super-bowl",
+   "sin-stocks"
+  ],
+  "2027-02-28": [
+   "furniture",
+   "style",
+   "defense",
+   "health-care",
+   "named-after-place"
+  ],
+  "2027-03-01": [
+   "europe",
+   "landlords",
+   "music",
+   "sneakers",
+   "pay-monthly"
+  ],
+  "2027-03-02": [
+   "wall-street",
+   "pantry",
+   "apps",
+   "beauty",
+   "fitness"
+  ],
+  "2027-03-03": [
+   "insurance",
+   "letter-m",
+   "drinks",
+   "gadgets",
+   "china"
+  ],
+  "2027-03-04": [
+   "word-tickers",
+   "oil-gas",
+   "pets",
+   "mascots",
+   "breakfast"
+  ],
+  "2027-03-05": [
+   "back-to-school",
+   "streaming",
+   "kitchen",
+   "internet-plumbing",
+   "dessert"
+  ],
+  "2027-03-06": [
+   "clean-energy",
+   "side-hustle",
+   "movies",
+   "grocery-stores",
+   "pizza-night"
+  ],
+  "2027-03-07": [
+   "vegas",
+   "letter-t",
+   "one-letter",
+   "mall",
+   "home-buying"
+  ],
+  "2027-03-08": [
+   "stores",
+   "eyes-teeth",
+   "condiments",
+   "getting-hired",
+   "letter-s"
+  ],
+  "2027-03-09": [
+   "medicine-cabinet",
+   "lab-inventions",
+   "pro-sports",
+   "work-software",
+   "hardware-store"
+  ],
+  "2027-03-10": [
+   "nuclear",
+   "canada",
+   "snacks",
+   "car-brands",
+   "farm"
+  ],
+  "2027-03-11": [
+   "characters",
+   "food",
+   "letter-b",
+   "chips",
+   "home-services"
+  ],
+  "2027-03-12": [
+   "coffee-tea",
+   "car-care",
+   "advertising",
+   "toys",
+   "animal-logos"
+  ],
+  "2027-03-13": [
+   "thanksgiving",
+   "banks",
+   "letter-c",
+   "color-name",
+   "gas-station"
+  ],
+  "2027-03-14": [
+   "social",
+   "big-machines",
+   "video-games",
+   "frozen-aisle",
+   "cleaning"
+  ],
+  "2027-03-15": [
+   "defense",
+   "style",
+   "computers",
+   "named-after",
+   "super-bowl"
+  ],
+  "2027-03-16": [
+   "named-after-place",
+   "ipo-2020s",
+   "ballpark",
+   "sneakers",
+   "meat-dairy"
+  ],
+  "2027-03-17": [
+   "online-shopping",
+   "diet-wellness",
+   "metals",
+   "power-company",
+   "phone-internet"
+  ],
+  "2027-03-18": [
+   "insurance",
+   "pay-monthly",
+   "pantry",
+   "day-out",
+   "number-name"
+  ],
+  "2027-03-19": [
+   "luxury",
+   "music",
+   "before-1900",
+   "mascots",
+   "ways-to-pay"
+  ],
+  "2027-03-20": [
+   "fitness",
+   "road-trip",
+   "things-that-fly",
+   "china",
+   "outdoors"
+  ]
+ },
+ "note": "Written by scripts/schedule.py. Days already listed never change; extend appends."
+}

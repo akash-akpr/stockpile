@@ -1,7 +1,9 @@
-.PHONY: all prices data page dev clean-worktrees
+.PHONY: all prices data page schedule dev clean-worktrees
 all: data page
 prices: ; python3 scripts/fetch_prices.py
 data: ; python3 scripts/build_data.py
+# Append days to config/schedule.json (90 past today); days already there never change.
+schedule: ; python3 scripts/schedule.py extend
 page: ; python3 scripts/build_page.py
 # Rebuild the page, serve dist/ on this machine only and open the dev build. Ctrl-C stops it.
 PORT ?= 8765
