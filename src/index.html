@@ -89,12 +89,19 @@ input.bad{animation:shake .25s var(--out)}
 @keyframes trace{from{clip-path:inset(-8px 100% -8px -8px)}to{clip-path:inset(-8px -8px -8px -8px)}}
 @keyframes settle{from{opacity:0}}
 .row.mine{box-shadow:inset 6px 0 0 var(--fg);margin-left:-14px;padding-left:14px;background:color-mix(in srgb,var(--fg) 9%,transparent)}
+/* a 3x pick that pays: an ink frame and a light halo that pulses twice as the row lands, then stays faint.
+   The halo is cream on the round colour in light mode and the round colour on ink in dark mode. */
+.row.x3{--glow:light-dark(#fff6d2,var(--c));--ring:0 0 0 3px var(--fg);box-shadow:var(--ring),0 0 14px 3px var(--glow);margin:0 -10px;padding-inline:10px;position:relative;z-index:1}
+.row.mine.x3{box-shadow:inset 6px 0 0 var(--fg),var(--ring),0 0 14px 3px var(--glow);margin-left:-14px;padding-left:14px}
+@supports not (color:light-dark(#000,#fff)){.row.x3{--glow:#fff6d2}}
+.chips .row.x3{animation:in .2s var(--out),glow 1.1s var(--out)}
+@keyframes glow{0%{box-shadow:var(--ring),0 0 0 0 transparent}25%,75%{box-shadow:var(--ring),0 0 26px 8px var(--glow)}50%{box-shadow:var(--ring),0 0 10px 2px var(--glow)}}
 .lev{display:inline-block;white-space:nowrap;font:800 11px/1 var(--sans);padding:3px 4px;margin-left:7px;vertical-align:3px;box-shadow:inset 0 0 0 2px var(--fg)}
 .lev.l3{background:var(--fg);color:var(--bg)}
 .note .lev{margin-left:0;vertical-align:1px}
 .sum{display:flex;gap:10px 36px;flex-wrap:wrap;align-items:end;margin:18px 0 4px}
 .sum b{display:inline-block;font:800 clamp(52px,15vw,80px)/.9 var(--cond);font-variant-numeric:tabular-nums}
-.board{max-height:48vh;overflow:auto;margin:0 0 22px -14px;padding-left:14px}
+.board{max-height:48vh;overflow:auto;margin:0 -16px 22px -18px;padding:6px 16px 4px 18px}
 .note{font-size:14px;font-weight:500;margin:0 0 12px}
 .big:focus{outline:none}
 /* end */
@@ -202,7 +209,7 @@ h2,h2.q{font-size:clamp(72px,7.4vw,200px)}
 .secs{font-size:clamp(180px,17vw,280px);margin-top:.12em}
 .play .clock{margin-top:0}
 input{font-size:clamp(28px,calc(3.2vw - 4px),40px);min-height:96px;padding:0 24px}
-.chips{max-height:calc(100dvh - 300px);overflow:auto}
+.chips{max-height:calc(100dvh - 300px);overflow:auto;margin:-6px -16px 0;padding:6px 16px 16px}
 .board{max-height:calc(100dvh - 200px)}
 .rh{font-size:30px}
 .sum b{font-size:clamp(72px,7vw,104px)}
@@ -285,6 +292,7 @@ function sfx(kind){if(!SND)return;const C=window.AudioContext||window.webkitAudi
     g.gain.setValueAtTime(0,t+at);g.gain.linearRampToValueAtTime(v,t+at+.006);g.gain.exponentialRampToValueAtTime(.0001,t+at+d);o.connect(g).connect(AC.out);o.start(t+at);o.stop(t+at+d+.02)};
   ({gain:()=>{n(784,0,.16,.22);n(1175,.07,.28,.2);n(2350,.07,.12,.03)},
     big:()=>{n(784,0,.14,.2);n(988,.06,.16,.2);n(1568,.12,.36,.2);n(3136,.12,.14,.03)},
+    triple:()=>{n(784,0,.1,.2);n(1047,.07,.1,.2);n(1319,.14,.1,.2);n(1568,.21,.45,.2);n(1976,.21,.45,.12);n(3136,.21,.18,.03)},
     loss:()=>{n(392,0,.16,.2,'triangle');n(294,.08,.26,.18,'triangle')},
     miss:()=>{n(180,0,.12,.22,'sine',120)},
     info:()=>{n(660,0,.1,.12,'triangle')},
@@ -394,7 +402,8 @@ const ABC='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_';
 function spark(it){const p=it[6];if(!p)return '';const [lo,hi,s]=p,v=[...s].map(c=>lo+(hi-lo)*ABC.indexOf(c)/63);
   v[0]=1;v[v.length-1]=1+it[3];const a=Math.min(.9,...v),b=Math.max(1.1,...v),X=i=>+(i/(v.length-1)*100).toFixed(1),Y=x=>+(3+(b-x)/(b-a)*30).toFixed(1),n=v.length-1;
   return `<svg class="spark" viewBox="0 0 100 36" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="100" y1="${Y(1)}" y2="${Y(1)}"/><polyline points="${v.map((x,i)=>X(i)+','+Y(x)).join(' ')}"/><line class="end" x1="${X(n)}" x2="${X(n)}" y1="${Y(v[n])}" y2="${Y(v[n])}"/></svg>`}
-const row=(it,v,mine,y,sp)=>(sp=sp&&it[6],`<div class="row${mine?' mine':''}${sp?' sp tr':''}">${mine?'<span class="vh">Your pick: </span>':''}<span class="tk">${esc(it[0])}</span><span>${nm(it)}<small>${chg(it[3])}${y?' in '+esc(y):''}${it[5]?' · stretch':''}</small></span>${sp?spark(it):''}<em class="${Math.round(v)>=0?'w':'l'}">${sfmt(v)}</em></div>`);
+// x3: a 3x pick that paid, marked with a glow on a guess as it lands and on your own picks on the boards.
+const row=(it,v,mine,y,sp,x3=it[4]===3&&Math.round(v)>0&&(sp||mine))=>(sp=sp&&it[6],`<div class="row${mine?' mine':''}${sp?' sp tr':''}${x3?' x3':''}">${mine?'<span class="vh">Your pick: </span>':''}<span class="tk">${esc(it[0])}</span><span>${nm(it)}<small>${chg(it[3])}${y?' in '+esc(y):''}${it[5]?' · stretch':''}</small></span>${sp?spark(it):''}<em class="${Math.round(v)>=0?'w':'l'}">${sfmt(v)}</em></div>`);
 const dfmt=s=>new Date(s+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
 const radios=(id,lab,opts,cur)=>`<div class="per" id="${id}" role="radiogroup" aria-label="${lab}">${opts.map(([k,t])=>`<button role="radio" aria-checked="${k===cur}" data-k="${k}" class="${k===cur?'on':''}">${esc(t)}</button>`).join('')}</div>`;
 function intro(){
@@ -456,7 +465,7 @@ function take(i){
   if(S.picks[S.i].includes(i)||S.bank<=0)return;
   const g=Math.max(pnl(it),-S.bank);S.picks[S.i].push(i);S.amt[S.i].push(g);S.at[S.i].push(+(SECS-left).toFixed(1));S.bank+=g;m.textContent='';
   // One trace at a time: a new guess jumps the one still playing to its end.
-  document.querySelectorAll('#chips .tr').forEach(e=>e.classList.remove('tr'));clearTimeout(tickT);tickT=setTimeout(tick,CALM.matches?0:440);if(S.bank>0)sfx(g>=STAKE?'big':g>=0?'gain':'loss');
+  document.querySelectorAll('#chips .tr').forEach(e=>e.classList.remove('tr'));clearTimeout(tickT);tickT=setTimeout(tick,CALM.matches?0:440);if(S.bank>0)sfx(it[4]===3&&Math.round(g)>0?'triple':g>=STAKE?'big':g>=0?'gain':'loss');
   $('chips').insertAdjacentHTML('afterbegin',row(it,g,false,PROMPTS[S.i].yin,true));
   if(S.bank<=0)broke();
 }

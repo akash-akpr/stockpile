@@ -27,6 +27,8 @@ Two or three of these on one screen make it read as generated:
 
 - Inter, Roboto, Space Grotesk or system-ui as the display face.
 - Purple or blue gradients, gradient headline text, glow, glassmorphism.
+  (One exception, Akash's call on 2026-12-20: the halo on a 3x pick that
+  pays, under Tokens.)
 - Rounded cards around everything, all with the same radius and shadow.
 - Everything centred and stacked; three equal cards in a row.
 - Emoji used as icons or decoration.
@@ -85,6 +87,14 @@ Tokens:
   only, a dashed hairline marks the starting price, and the y range is at
   least ±10% so a small move looks small. Inline at the right of the row on
   wide screens; on a full-width line under the name at 420 px and below.
+
+- **A 3x pick that pays:** the row gets a 3 px ink frame and a light halo
+  (cream in light mode, the round colour in dark mode). As the guess lands
+  the halo pulses twice over 1.1 s, then stays faint for the round and on
+  your own picks in the results boards. It plays the "triple" chime (three
+  rising notes into a chord) instead of the usual win sound. Reduced motion
+  shows the faint halo at once. A 3x loss gets nothing extra. Chosen by
+  Akash from the mockup on 2026-12-20, knowing glow is on the AI-tells list.
 
 ## Constraints
 
