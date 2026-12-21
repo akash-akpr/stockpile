@@ -120,7 +120,7 @@ The Vault plays the 5 most recent full calendar years one at a time, or all 5 to
 - **Payout per name:** `$2,500 × return × leverage`, rounded to the dollar, with a floor of −$2,500. Return and leverage belong to the ticker, so they're the same in every category that lists it.
 - **Going broke:** your money can't go below $0. A loss larger than what you have left takes only what is left, and hitting $0 ends the run and goes straight to the results. Simulated players follow the same rule.
 - **Stretch answers:** a company marked `stretch` is a looser fit for its category. It scores exactly like any other answer; the answer list just labels it "stretch".
-- **No-stock brands:** typing a brand on the round's `no_stock` list (brands with no US-listed stock, private or listed abroad) says "Heineken isn't a US-listed stock, so it can't count" and records nothing, which is different from a name that isn't on the list.
+- **No-stock brands:** typing a brand on the round's `no_stock` list (brands with no US-listed stock, private or listed abroad) says "Heineken isn't a US-listed stock, so it can't count" and records nothing, which is different from a name that isn't on the list. A guess that is exactly a no-stock brand from any other round (and no company's name anywhere) gets the same message, so Nordstrom needn't be listed in every round it could be typed in.
 - **Missing prices:** a company with no prices for a period (for example, it went public later) is left out of that period. The page still recognises its name and says why it can't count, such as "wasn't public yet in 2023", and records nothing. For a company marked `relisted` it says only that there are no prices for that period, since the first trading day isn't when it went public. A company with no prices for any period is dropped at build time.
 - **Letter rounds:** in a letter category ("Starts with C"), what you type has to start with the letter, so a ticker like PEP can't score there; a brand counts for the company that owns it (Cheetos for PepsiCo). There are 7: C, A, S, B, T, M and P, the letters with the most companies. Their answer lists are much longer than other rounds' (about 100 to 200).
 - **Name matching:** ticker, display name or alias, ignoring case, punctuation and "the". It also accepts a unique 4+ letter prefix, 1 to 2 typos on longer names, and a name followed by extra words ("diet coke", "coors light"), except a single word that starts many companies' names ("american", "first"). No-stock brands also match a unique 4+ letter start or their last word ("kaiser", "yankees"). Matching only looks at the current round's companies and no-stock brands, with two guards:
@@ -141,6 +141,15 @@ Cloudflare, writes `reports/analytics/dashboard.html` and opens it. It shows
 players per day, games, finishes and shares, returning players, guess
 outcomes, top misses (alias candidates), categories, a players table and the
 full guess log; click a player to filter the page to them.
+
+`make misses` writes `reports/analytics/misses-<date>.md`: the last 7 days'
+misses grouped by round and typed text, most players first, each with a hint
+(a company already in another round, a no-stock brand, close to a name in the
+pool, or unknown), plus "Did you mean" offers players didn't take. Work
+through it about once a week: add aliases, companies or no-stock brands for
+the misses that should have counted. It holds what players typed, so it stays
+git-ignored; the repo is public, so a fix's PR names only what it adds, never
+the report. Options: `make misses ARGS="--days 30"`.
 
 It needs `CF_ACCOUNT_ID` and `CF_API_TOKEN` (Account Analytics: Read; Zone
 Analytics: Read adds traffic) in the environment or in

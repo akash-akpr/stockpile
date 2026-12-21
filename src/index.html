@@ -332,9 +332,12 @@ function lev(a,b){if(Math.abs(a.length-b.length)>2)return 9;const d=Array.from({
 // Every name, alias and ticker in the whole pool and every no-stock brand, each with its owners (tickers; '' for a brand).
 let POOLK=null;const poolKeys=()=>POOLK||(POOLK=(()=>{const m=new Map(),add=(k,t)=>{if(k){if(!m.has(k))m.set(k,new Set());m.get(k).add(t)}};
   RAW.forEach(p=>{p.items.forEach(it=>keys(it).forEach(k=>add(k,it[0])));(p.no_stock||[]).forEach(b=>add(norm(b),''))});return m})());
+// Every no-stock brand in the pool, by its normalised name, as players see it ("Nordstrom").
+let POOLNS=null;const poolNS=()=>POOLNS||(POOLNS=(()=>{const m=new Map();RAW.forEach(p=>(p.no_stock||[]).forEach(b=>{const k=norm(b);if(k&&!m.has(k))m.set(k,b)}));return m})());
 // Matching is scoped to the current round: its companies (KEYS[S.i], tickers TICK[S.i]) and no-stock brands (NOSTOCK[S.i]).
 // Returns {i} for a company (i >= items.length means no prices this period), {i, ask:1} for a near miss to confirm
-// ("Did you mean…?"), {ns} for a no-stock brand, or null.
+// ("Did you mean…?"), {ns} for a no-stock brand of this round, {nb} for one listed in another round (a brand that is
+// no company's name anywhere, so it can't be a US-listed stock in this round either), or null.
 // A guess that is exactly another company's or brand's name somewhere in the pool ("apple" is Apple, not Applebee's)
 // never counts as a near miss: it's a miss, unless the near match is that same company (same ticker).
 function match(raw,K=KEYS[S.i],N=NOSTOCK[S.i],T=TICK[S.i]){
@@ -342,7 +345,8 @@ function match(raw,K=KEYS[S.i],N=NOSTOCK[S.i],T=TICK[S.i]){
   let i=K.findIndex(ks=>ks.includes(q));if(i>=0)return {i};
   let n=N.indexOf(q);if(n>=0)return {ns:n};
   const own=poolKeys().get(q),r=near(q,K,N);
-  if(own)return r&&r.i!==undefined&&own.has(T[r.i])?{i:r.i}:null;
+  if(own){if(r&&r.i!==undefined&&own.has(T[r.i]))return {i:r.i};
+    return own.size===1&&own.has('')?{nb:poolNS().get(q)}:null}
   return r}
 // Everything short of an exact name: prefixes, extra words, short forms and typos.
 function near(q,K,N){
@@ -431,7 +435,7 @@ function submit(){
   // Letter rounds: what you type has to start with the letter, so a ticker like PEP can't score in "Starts with C".
   if(P.letter&&!norm(raw).startsWith(P.letter.toLowerCase()))return gev('letter',raw),bad(`This round it has to start with ${P.letter}`);
   if(!r)return gev('miss',raw),bad(`“${raw.trim().slice(0,30)}” isn't on our list for this round`);
-  if(r.ns!==undefined)return gev('nostock',raw),info(`${P.no_stock[r.ns]} isn't a US-listed stock, so it can't count`);
+  if(r.ns!==undefined||r.nb)return gev('nostock',raw),info(`${r.nb||P.no_stock[r.ns]} isn't a US-listed stock, so it can't count`);
   const i=r.i;if(i>=P.items.length)return gev('gone',raw),info(goneMsg(P.gone[i-P.items.length],P));
   const it=P.items[i];
   if(S.picks[S.i].includes(i))return gev('dup',raw,it[0]),bad(`You already have ${it[1]}`);
