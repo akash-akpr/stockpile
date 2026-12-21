@@ -87,13 +87,15 @@ private R2 bucket `stockpile-data` (binding `KEYS`):
 
 - `GET /api/day/<YYYY-MM-DD>`: that date's 5 Daily rounds (`keys/days/<date>.json`),
   only once the date has started somewhere on Earth (UTC+14). Earlier
-  requests for a future date get 404 `{"error":"not yet"}`, so the
-  schedule ahead stays on the server. Recent days are cached 5 minutes, older
+  requests for a future date get 404 `{"error":"not yet"}`, so neither the
+  page nor the Worker hands out days ahead. (The repo is public and still
+  holds the full answer key and schedule; see the roadmap item.) Recent days are cached 5 minutes, older
   ones a day.
 - `GET /api/vault/<period>`: 5 Vault rounds for that period, dealt here (at
   most one per group, from categories with 8+ answers in the period) with a
   fresh random seed, which is returned for the page's simulated crowd.
-  Never cached.
+  Never cached. Repeated calls can collect a period's whole Vault pool;
+  accepted, since past years have nothing at stake.
 
 The files are built by `scripts/build_keys.py` and uploaded by
 `scripts/publish_keys.py` in the deploy job (`.github/workflows/pages.yml`).

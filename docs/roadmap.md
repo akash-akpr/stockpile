@@ -137,6 +137,13 @@ All five "Now" items from the 2026-12-17 review, in one PR.
   the page fetches these instead of inlining the key, ships only hashed
   names for the cross-pool check, and shows "couldn't load today's puzzle,
   try again" if the Worker is down (assumed; not shipping an old key).
+- **Limit found in review (PR #39):** the GitHub repo is public, and
+  `data/prompts.json`, `config/schedule.json` and `config/categories.json`
+  hold every answer and every scheduled day. So (b) keeps answers out of
+  the page and the Worker, not out of reach. Closing that needs the repo
+  private (GitHub Pages then needs a paid plan, or the page moves to
+  Cloudflare). Decision for the user. Repeated `/api/vault/` calls can also
+  collect a period's whole pool; accepted (past years, nothing at stake).
 - **Recommended path:** do (b) as part of the hosted price store work, since
   that pipeline already writes a daily artifact and the Worker already runs
   on our domain. Do (c) only if and when real rankings are wanted, and fold

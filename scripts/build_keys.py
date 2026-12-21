@@ -57,9 +57,10 @@ def main():
         for r in cats:
             dump(OUT / "vault" / per["id"] / f"{r['id']}.json", r)
         dump(OUT / "vault" / per["id"] / "index.json", {"period": per, "cats": [[r["id"], r["group"]] for r in cats]})
-    vault = len(periods) - 1
-    size = sum(f.stat().st_size for f in OUT.rglob("*.json"))
-    print(f"wrote {days} day files and {vault} vault files to {OUT.relative_to(ROOT)} ({size / 1e6:.1f} MB)")
+    files = list(OUT.rglob("*.json"))
+    size = sum(f.stat().st_size for f in files)
+    print(f"wrote {days} day files and {len(periods) - 1} Vault periods ({len(files) - days} files) to "
+          f"{OUT.relative_to(ROOT)} ({size / 1e6:.1f} MB)")
 
 
 if __name__ == "__main__":

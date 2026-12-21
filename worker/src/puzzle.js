@@ -2,7 +2,9 @@
 // (docs/roadmap.md "Keep the answer key out of the page").
 //
 //   GET /api/day/<YYYY-MM-DD>  that date's Daily rounds, once the date has started somewhere
-//                              on Earth (UTC+14). Future days stay on the server.
+//                              on Earth (UTC+14). The Worker never hands out a future day.
+//                              (The GitHub repo is public and still holds the full key and
+//                              schedule: see docs/roadmap.md "Keep the answer key out of the page".)
 //   GET /api/vault/<period>    ROUNDS Vault rounds for that period, dealt here with a fresh
 //                              random seed (returned, so the page seeds its simulated crowd).
 //
