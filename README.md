@@ -26,11 +26,11 @@
 - **Vault:** pick a past year (or the last 5 years) and get 5 random categories, new every run. How would you have done in 2022?
 - **Brag about it.** The end screen shows your total, where you landed against a crowd of simulated players, every answer ranked and a one-line result to share.
 
-No sign-up, no ads, no app. One HTML page, prices built in.
+No sign-up, no ads, no app. One HTML page.
 
 ## Under the hood
 
-Prices are adjusted daily closes (splits and dividends included), refreshed every month. The whole game is a single self-contained HTML file built by a few dependency-free Python scripts:
+Prices are adjusted daily closes (splits and dividends included), refreshed every month. The whole game is a single HTML file built by a few dependency-free Python scripts; each day's puzzle comes from a small Cloudflare Worker, so the page never carries the answers:
 
 ```sh
 make prices-pull  # fetch the pinned price snapshot (or `make prices` to download from Yahoo)

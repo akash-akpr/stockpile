@@ -3,6 +3,10 @@
 // screen fits phones upright, on their side and with the keyboard up, tablets and laptops). Prints one PASS/FAIL/WARN line per check
 // and a final "FAILS n of m" line; exits 1 if anything failed.
 //
+// The public page (index.html) carries no answers: it fetches each run's rounds from /api/day/ and
+// /api/vault/. Here every browser context answers those with the real Worker code
+// (worker/src/puzzle.js) over dist/keys/, and answer data is read from dev.html (the full key).
+//
 // Usage, from the repo root after `make`:
 //   python3 -m http.server 8791 -d dist &
 //   NODE_PATH=/tmp/pw/node_modules node tests/play.cjs [url]
@@ -11,7 +15,8 @@
 // on a Mac it uses /Applications/Google Chrome.app by default.
 // Screenshots go to $SHOTS (default /tmp/shots), never the repo.
 let chromium;try{({chromium}=require('playwright'))}catch(e){({chromium}=require('playwright-core'))}
-const fs=require('fs');
+const fs=require('fs'),path=require('path');
+const DIST=path.resolve(__dirname,'../dist');
 const URL=process.argv[2]||'http://127.0.0.1:8791/';
 const MAC='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const CH=process.env.CHROME||(process.platform==='darwin'&&fs.existsSync(MAC)?MAC:undefined);
@@ -40,6 +45,16 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
 
 (async()=>{
  const b=await chromium.launch(CH?{executablePath:CH,headless:true}:{headless:true});
+ // /api/day/ and /api/vault/ answered by the Worker's own code. SEED pins the next Vault deal; DOWN makes them fail.
+ const puzzle=await import(path.resolve(__dirname,'../worker/src/puzzle.js'));
+ const KEYS={get:async k=>{const f=path.join(DIST,k);if(!f.startsWith(DIST+path.sep)||!fs.existsSync(f))return null;const t=fs.readFileSync(f,'utf8');return {body:t,json:async()=>JSON.parse(t)}}};
+ let SEED,DOWN=false,APICALLS=[],DAYDELAY=0,VAULTDELAY=0;
+ const api=async r=>{APICALLS.push(r.request().url());if(DOWN)return r.fulfill({status:503,body:'down'});
+  const wait=r.request().url().includes('/api/day/')?DAYDELAY:VAULTDELAY;if(wait)await new Promise(z=>setTimeout(z,wait));
+  const out=await puzzle.handle(new Request(r.request().url()),{KEYS},Date.now(),SEED);r.fulfill({status:out.status,headers:Object.fromEntries(out.headers),body:await out.text()})};
+ const newContext=b.newContext.bind(b);b.newContext=async o=>{const c=await newContext(o);await c.route(/\/api\/(day|vault)\//,api);return c};
+ // The full answer key, for working out what the public page should show.
+ const dev=await (await b.newContext()).newPage();await dev.goto(URL.replace(/[^/]*$/,'')+'dev.html');
  const ctx=await b.newContext({viewport:{width:1280,height:900},permissions:['clipboard-read','clipboard-write']});
  const errs=[],reqs=[];let evs=0;
  const page=await ctx.newPage();
@@ -59,19 +74,19 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
  // The share link, read from the page so the test can't drift from it.
  const GAME_URL=await page.evaluate('GAME_URL'),reURL=GAME_URL.replace(/[.*+?^${}()|[\]\\/]/g,'\\$&');
  ok(`share link is the live site (${GAME_URL})`,/^https:\/\/[^/]+\/$/.test(GAME_URL));
- const {day,set}=await page.evaluate(`(${daySet})()`);
+ const {day,set}=await dev.evaluate(`(${daySet})()`);
  ok(`intro shows today's date ${day}`,(await page.textContent('#stage')).includes(`Today's set · ${day}`));
  // Rotation over the next 120 days: page matches the mirror, 5 distinct categories a day,
 // and (when the pool has room) no category again within 7 days. Over every scheduled day from today.
- const rot=await page.evaluate(`(()=>{const ds=${daySet};const out=[];const t0=Date.UTC(...'${day}'.split('-').map((v,i)=>i==1?v-1:+v));
+ const rot=await dev.evaluate(`(()=>{const ds=${daySet};const out=[];const t0=Date.UTC(...'${day}'.split('-').map((v,i)=>i==1?v-1:+v));
   for(let i=0;i<400;i++){const d=new Date(t0+i*864e5).toISOString().slice(0,10);if(!DATA.schedule[d])break;out.push([d,dailySet(d),ds(d).set])}return [out,RAW.length]})()`);
  const [days,poolN]=rot;
  ok(`schedule: at least 30 days ahead (${days.length} from today)`,days.length>=30);
  ok('rotation: page dailySet follows the schedule on every scheduled day',days.every(([,a,b])=>a.join()===b.join()),days.find(([,a,b])=>a.join()!==b.join())?.[0]||'');
- {const fb=await page.evaluate(()=>{const s=dailySet('2099-01-01'),g=s.map(k=>RAW[k].group||'').filter(Boolean);return [s.length,new Set(s).size,g.length===new Set(g).size,dailySet('2099-01-01').join()===s.join()]});
+ {const fb=await dev.evaluate(()=>{const s=dailySet('2099-01-01'),g=s.map(k=>RAW[k].group||'').filter(Boolean);return [s.length,new Set(s).size,g.length===new Set(g).size,dailySet('2099-01-01').join()===s.join()]});
   ok('schedule: a day past its end still gets 5 distinct categories, one per group, the same each time',fb[0]===5&&fb[1]===5&&fb[2]&&fb[3],JSON.stringify(fb))}
  ok('rotation: 5 distinct categories every day',days.every(([,a])=>new Set(a).size===Math.min(5,poolN)));
- const grp=await page.evaluate(()=>RAW.map(p=>p.group||''));
+ const grp=await dev.evaluate(()=>RAW.map(p=>p.group||''));
  const gbad=days.filter(([d,a])=>d>='2026-12-18'&&a.some((k,i)=>grp[k]&&a.findIndex(x=>grp[x]===grp[k])!==i)).map(([d])=>d);
  ok('rotation: at most one category per group a day (from 2026-12-18)',!gbad.length,gbad.slice(0,5).join(', '));
  if(poolN>=40){const bad=[];days.forEach(([d,a],i)=>{for(let j=Math.max(0,i-7);j<i;j++)a.forEach(k=>{if(days[j][1].includes(k))bad.push(d+' '+RAW[k].id)})});
@@ -79,8 +94,8 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
   const seen=new Set(days.flatMap(x=>x[1]));ok(`rotation: every category plays in the scheduled days (${seen.size}/${poolN})`,seen.size===poolN)}
  ok('intro: Daily and Vault mode radios, Daily picked, no period picker',await page.locator('#modes button[role=radio]').count()===2&&await page.getAttribute('#modes button[data-k=daily]','aria-checked')==='true'&&await page.locator('#pers').count()===0);
  // Vault draws: 5 distinct categories, at most one per group, each with 8+ answers in the period; seeds differ.
- {const v=await page.evaluate(`(()=>{const vm=${vaultMirror};const out=[];for(const p of DATA.periods.filter(p=>p.mode==='vault'))for(let s=1;s<=60;s++)out.push([p.id,vm(p.id,s*2654435761>>>0)]);return out})()`);
-  const grp=await page.evaluate(()=>RAW.map(p=>p.group||'')),cnt=await page.evaluate(()=>Object.fromEntries(DATA.periods.map(p=>[p.id,RAW.map(c=>c.items.filter(it=>it[3][p.id]).length)])));
+ {const v=await dev.evaluate(`(()=>{const vm=${vaultMirror};const out=[];for(const p of DATA.periods.filter(p=>p.mode==='vault'))for(let s=1;s<=60;s++)out.push([p.id,vm(p.id,s*2654435761>>>0)]);return out})()`);
+  const grp=await dev.evaluate(()=>RAW.map(p=>p.group||'')),cnt=await dev.evaluate(()=>Object.fromEntries(DATA.periods.map(p=>[p.id,RAW.map(c=>c.items.filter(it=>it[3][p.id]).length)])));
   ok('vault: 5 distinct categories every draw',v.every(([,a])=>new Set(a).size===5));
   ok('vault: at most one category per group',v.every(([,a])=>a.every((k,i)=>!grp[k]||a.findIndex(x=>grp[x]===grp[k])===i)));
   ok('vault: every category has 8+ answers in its year',v.every(([p,a])=>a.every(k=>cnt[p][k]>=8)));
@@ -97,14 +112,15 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
    const sel=page.locator(`#pers button[data-k="${pid}"]`);
    ok(`${btn}: aria-checked after keyboard`,await sel.getAttribute('aria-checked')==='true'&&await page.locator('#pers button[aria-checked=true]').count()===1);
    warn(`${btn}: focus kept on selected period (keyboard users)`,await page.evaluate(()=>document.activeElement&&document.activeElement.dataset.k)===pid);
-   // Pin Math.random so the run's seed, and so its categories, are known.
+   // Pin the Worker's seed so the run's categories are known (the Worker deals Vault rounds).
    const r=([...pid].reduce((a,c)=>a*31+c.charCodeAt(0),7)%1000+1)/1001;
-   await page.evaluate(r=>{Math.random=()=>r},r);
-   set0=await page.evaluate(`(${vaultMirror})('${pid}',${Math.floor(r*4294967296)})`);
+   SEED=Math.floor(r*4294967296);
+   set0=await dev.evaluate(`(${vaultMirror})('${pid}',${SEED})`);
   }
   await page.click('#go');
   const set=set0;
-  const data=await page.evaluate(([pid,set])=>set.map(k=>RAW[k]).map(p=>({q:p.q,L:(p.letter||'').toLowerCase(),items:p.items.filter(i=>i[3][pid]).map(i=>({t:i[0],n:i[1],a:i[2],r:i[3][pid][0],l:i[3][pid][1]}))})),[pid,set]);
+  await page.waitForSelector('#q');SEED=undefined;
+  const data=await dev.evaluate(([pid,set])=>set.map(k=>RAW[k]).map(p=>({q:p.q,L:(p.letter||'').toLowerCase(),items:p.items.filter(i=>i[3][pid]).map(i=>({t:i[0],n:i[1],a:i[2],r:i[3][pid][0],l:i[3][pid][1]}))})),[pid,set]);
 
   const exp=[];let bank=10000;
   for(let r=0;r<data.length;r++){
@@ -251,11 +267,11 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
   await c.close()}
  // Letter rounds ("Starts with C"), played on the first day from today whose set has one, via dev.html?day=.
  {const c=await b.newContext({viewport:{width:1280,height:900}});const p=await c.newPage();await p.clock.install();await p.goto(URL);
-  const found=await p.evaluate(`(()=>{const ms=new Date().setHours(12);for(let i=0;i<60;i++){const d=new Date(ms+i*864e5),s=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const found=await dev.evaluate(`(()=>{const ms=new Date().setHours(12);for(let i=0;i<60;i++){const d=new Date(ms+i*864e5),s=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
     const st=(${daySet})(s).set,r=st.findIndex(k=>RAW[k].letter);if(r>=0)return {day:s,r,k:st[r]}}return null})()`);
   ok('letter rounds: one comes up in the next 60 days',!!found);
   if(found){
-   const info=await p.evaluate(k=>{const P=RAW[k],L=P.letter.toLowerCase(),pid=DATA.periods[0].id,its=P.items.filter(i=>i[3][pid]);
+   const info=await dev.evaluate(k=>{const P=RAW[k],L=P.letter.toLowerCase(),pid=DATA.periods[0].id,its=P.items.filter(i=>i[3][pid]);
      const brand=its.find(i=>/\(/.test(i[1])),off=its.find(i=>!i[0].toLowerCase().startsWith(L));
      return {L:P.letter,q:P.q,brand:brand&&[brand[1].replace(/\s*\(.*/,''),brand[1]],off:off&&off[0],n:its.length}},found.k);
    await p.goto(URL.replace(/[^/]*$/,'')+'dev.html?day='+found.day);await p.click('#go');
@@ -284,7 +300,7 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
   await p.click('#modes button[data-k=vault]');await chk('vault intro');await p.screenshot({path:`${SHOTS}/intro_vault_${w}.png`});
   await p.click('#modes button[data-k=daily]');
   await p.click('#go');
-  for(const n of await p.evaluate(`RAW[(${daySet})().set[0]].items.slice(0,6).map(i=>i[1])`)){await p.fill('#q',n);await p.press('#q','Enter')}
+  for(const n of await dev.evaluate(`RAW[(${daySet})().set[0]].items.slice(0,6).map(i=>i[1])`)){await p.fill('#q',n);await p.press('#q','Enter')}
   await chk('mid-round');await p.screenshot({path:`${SHOTS}/round_${w}.png`});
   // Price line on each guess, typed back to back: only the newest row still traces, older ones are finished.
   const sp=await p.$$eval('#chips .row',r=>r.map(x=>[!!x.querySelector('svg.spark polyline'),x.classList.contains('tr')]));
@@ -325,9 +341,73 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
  // Reduced motion: lines and amounts show finished at once, with no trace.
  {const c=await b.newContext({viewport:{width:375,height:800},reducedMotion:'reduce'});const p=await c.newPage();
   await p.goto(URL);await p.click('#go');
-  for(const n of await p.evaluate(`RAW[(${daySet})().set[0]].items.slice(0,3).map(i=>i[1])`)){await p.fill('#q',n);await p.press('#q','Enter')}
+  for(const n of await dev.evaluate(`RAW[(${daySet})().set[0]].items.slice(0,3).map(i=>i[1])`)){await p.fill('#q',n);await p.press('#q','Enter')}
   const st=await p.$$eval('#chips .row',r=>r.map(x=>[getComputedStyle(x.querySelector('svg.spark')).clipPath,getComputedStyle(x.querySelector('em')).opacity]));
   ok('reduced motion: price lines and amounts shown finished',st.length>0&&st.every(([cp,o])=>cp==='none'&&o==='1'),JSON.stringify(st));
+  await c.close()}
+ // The public page carries no answers, and its name hashes match the full key.
+ {const c=await b.newContext();const p=await c.newPage();await p.goto(URL);
+  const pub=await p.evaluate(()=>({keys:Object.keys(DATA).sort().join(),pool:DATA.pool,gen:DATA.gen}));
+  ok('public page: no answer key, schedule or price paths inlined',pub.keys==='gen,periods,pool',pub.keys);
+  const html=await (await fetch(URL)).text().catch(()=>'');
+  const names=await dev.evaluate(()=>RAW.flatMap(c=>c.items.map(i=>i[1])).filter(n=>n.length>=8&&!/apple|^the /i.test(n)).slice(0,400));
+  const seen=names.filter(n=>html.includes(n));
+  ok(`public page: no company names in the HTML (${names.length} checked)`,html.length>0&&!seen.length,seen.slice(0,5).join(', '));
+  const exp=await dev.evaluate(()=>{const own=new Map(),add=(k,t)=>{if(k){if(!own.has(k))own.set(k,new Set());own.get(k).add(t)}};
+   RAW.forEach(p=>{p.items.forEach(it=>keys(it).forEach(k=>add(k,it[0])));(p.no_stock||[]).forEach(b=>add(devNorm(b),''))});
+   const h=new Set();for(const [k,ts] of own){h.add(hash(k).toString(36));for(const t of ts)if(t)h.add(hash(k+'|'+t).toString(36));if(ts.size===1&&ts.has(''))h.add(hash(k+'|').toString(36))}
+   const m=new Map();RAW.forEach(p=>p.items.forEach(it=>[it[1],...it[2]].forEach(n=>{const w=devNorm(n).split(' ');if(w.length>1&&w[0].length>=4){if(!m.has(w[0]))m.set(w[0],new Set());m.get(w[0]).add(it[0])}})));
+   return [[...h].sort().join(' '),[...m].filter(([,v])=>v.size>=3).map(([w])=>w).sort()]});
+  ok('public page: name hashes match the full key (build_page.py twin of norm/keys/hash)',exp[0]===pub.pool,`${exp[0].split(' ').length} vs ${pub.pool.split(' ').length}`);
+  ok('public page: generic first words match the full key',JSON.stringify(exp[1])===JSON.stringify(pub.gen));
+  await c.close()}
+ // Worker down: the start button says so and stays usable; once it's back, the game starts. One fetch per day.
+ {const c=await b.newContext({viewport:{width:375,height:800}});const p=await c.newPage();DOWN=true;await p.goto(URL);
+  await p.click('#go');await p.waitForSelector('#lerr:not([hidden])',{timeout:5000}).catch(()=>{});
+  ok('worker down: "couldn\'t load" shown, button reads Try again and is usable',await p.isVisible('#lerr')&&!(await p.isDisabled('#go'))&&(await p.textContent('#go')).includes('Try again'),await p.textContent('#lerr'));
+  const bx=await p.$eval('#lerr',e=>{const r=e.getBoundingClientRect();return [r.top,r.bottom,innerHeight]});
+  ok('worker down: the note is on screen at 375×800',bx[0]>=0&&bx[1]<=bx[2]+1,JSON.stringify(bx));
+  ok('worker down: still on the start screen',await p.locator('#q').count()===0);
+  DOWN=false;APICALLS=[];await p.click('#go');await p.waitForSelector('#q',{timeout:5000}).catch(()=>{});
+  ok('worker back: the game starts',await p.locator('#q').count()===1&&!(await p.isVisible('#lerr').catch(()=>false)));
+  ok('one /api/day request for the run',APICALLS.filter(u=>u.includes('/api/day/')).length===1,APICALLS.join(' '));
+  await c.close()}
+ // A returning player who finished today's Daily: the saved result loads in the background. If they pick the
+ // Vault and start while it's still loading, the Vault run starts fresh, and the old result never pops up over it.
+ {const c=await b.newContext({viewport:{width:1280,height:900}});const p=await c.newPage();await p.goto(URL);
+  const save=()=>p.evaluate(()=>{const d=new Date(),day=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),e=[[],[],[],[],[]];
+   localStorage.setItem('hr_daily',JSON.stringify({day,per:DATA.periods.find(x=>x.mode==='daily').id,bank:12345,broke:-1,picks:e,amt:e,at:e}))});
+  // The saved Daily's rounds land first (1 s), the Vault's later (2.5 s): the order that used to corrupt the run.
+  await save();DAYDELAY=1000;VAULTDELAY=2500;await p.reload();
+  ok('returning player: start button reads Loading… while the saved result loads',(await p.textContent('#go')).includes('Loading'));
+  await p.click('#modes button[data-k=vault]');await p.click('#go');await p.waitForSelector('#q',{timeout:8000}).catch(()=>{});
+  await p.waitForTimeout(1500);VAULTDELAY=0;
+  const k=await p.textContent('#stage .k').catch(()=>''),bank=await p.textContent('#bank');
+  ok('returning player: Vault started mid-restore is round 1 with $10,000, no Daily result over it',/^Round 1 of 5 · Vault/.test(k.trim())&&bank.includes('10,000')&&await p.locator('#q').count()===1&&await p.locator('#total').count()===0,`${k} | ${bank}`);
+  DAYDELAY=800;await p.goto(URL);await save();await p.reload();await p.waitForSelector('#total',{timeout:8000}).catch(()=>{});
+  ok('returning player, hands off: the saved result reopens by itself',(await p.textContent('#total').catch(()=>'')).includes('12,345'));
+  DAYDELAY=0;await c.close()}
+ // Start in the Vault, then try to switch to Daily while its rounds load: the mode buttons are locked, so the
+ // Vault run starts as a Vault run, and nothing is saved as today's Daily.
+ {const c=await b.newContext({viewport:{width:1280,height:900}});const p=await c.newPage();await p.goto(URL);
+  await p.click('#modes button[data-k=vault]');VAULTDELAY=1500;await p.click('#go');
+  const locked=await p.isDisabled('#modes button[data-k=daily]');
+  await p.click('#modes button[data-k=daily]',{force:true,timeout:1000}).catch(()=>{});
+  await p.waitForSelector('#q',{timeout:8000}).catch(()=>{});VAULTDELAY=0;
+  const st={k:await p.textContent('#stage .k').catch(()=>'')};
+  ok('loading: mode buttons locked while Start loads',locked);
+  ok('loading: a mode tap mid-load doesn\'t change the run (Vault stays Vault)',/^Round 1 of 5 · Vault/.test(st.k.trim()),JSON.stringify(st));
+  await c.close()}
+ // After a monthly refresh, today's frozen day file still covers the old window: the date line and the rounds
+ // follow the file's own period, not the page's.
+ {const c=await b.newContext({viewport:{width:1280,height:900}});
+  await c.route(/\/api\/day\//,async r=>{const out=await puzzle.handle(new Request(r.request().url()),{KEYS});const j=JSON.parse(await out.text());
+   j.period={...j.period,start:'2025-11-01',end:'2026-10-31'};r.fulfill({status:200,headers:{'content-type':'application/json'},body:JSON.stringify(j)})});
+  const p=await c.newPage();await p.goto(URL);await p.waitForFunction(()=>/Nov/.test(document.querySelector('.k.day').textContent),null,{timeout:5000}).catch(()=>{});
+  const line=await p.textContent('.k.day');
+  ok('stale day file: date line shows the file\'s own window (Nov 2025 – Oct 2026)',/Nov[^–]*2025\s*–\s*Oct[^–]*2026/.test(line),line);
+  await p.click('#go');await p.waitForSelector('#q',{timeout:5000}).catch(()=>{});
+  ok('stale day file: the run starts',await p.locator('#q').count()===1);
   await c.close()}
  await b.close();
  const fails=res.filter(r=>r[0]==='FAIL').length,warns=res.filter(r=>r[0]==='WARN').length;

@@ -25,6 +25,10 @@ Every agent is on Sonnet except reviewer and game-balance (Opus), to keep usage
 down. Reviewer is the last gate before merge; game-balance does statistics no
 test can check, and runs rarely.
 Ask the user before republishing the live game or changing scoring rules.
+One exception (user decision 2026-12-20): `.github/workflows/daily-publish.yml`
+publishes fresh puzzle data (prices, day and Vault files in R2) on its own
+when every check passes. It never changes the page or git; code still goes
+through PRs.
 
 ## Conventions
 
@@ -34,7 +38,13 @@ Ask the user before republishing the live game or changing scoring rules.
   data/raw/; after downloading new prices, `make snapshot` and commit the lock
   (docs/development.md "Price snapshot").
 - The page stays one self-contained HTML file: no external scripts, fonts,
-  trackers or third-party requests. One exception: pseudonymous game events sent
+  trackers or third-party requests. Two exceptions, both to our own origin.
+  First, puzzle data: the public page (dist/index.html) carries no answers
+  and fetches each run's rounds with `fetch` from `/api/day/<date>` and
+  `/api/vault/<period>` on our Worker (user decision 2026-12-20; if that
+  fails it says so and nothing else happens). dist/dev.html and
+  dist/artifact.html inline the whole key and fetch nothing; neither is
+  deployed. Second, pseudonymous game events sent
   with `navigator.sendBeacon` to our own `/api/event`, only when
   `location.hostname` is `stockpilegame.app`. Events carry a random player
   ID kept in localStorage (no cookie, no IP, no account) and a per-game ID,
@@ -62,8 +72,10 @@ Ask the user before republishing the live game or changing scoring rules.
   API usage, so don't spend it twice.
 - `.github/workflows/pages.yml` builds dist/index.html and publishes it to GitHub Pages on merge;
   `.github/workflows/monthly-refresh.yml` opens a price-refresh PR on the 1st of each
-  month (see docs/development.md "Hosting and monthly refresh"). Merging either kind of PR that
-  changes src/, data/prompts.json or scripts/build_page.py republishes the live game.
+  month, and `.github/workflows/daily-publish.yml` publishes the puzzle data to R2 every
+  day when its checks pass (see docs/development.md "Hosting, daily publish and monthly
+  refresh"). Merging a PR that changes src/, data/prompts.json or scripts/build_page.py
+  republishes the live game.
 - Tests: `tests/play.cjs` plays the whole game headless (about 30 seconds).
   Run it; don't write a new test script each time.
 - Don't read data/raw/ (big price files), dist/index.html (generated; read

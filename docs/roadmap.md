@@ -65,7 +65,7 @@ All five "Now" items from the 2026-12-17 review, in one PR.
 - **Related:** "Keep the answer key out of the page" (the frozen schedule
   is also what lets a server hand out one day at a time).
 
-### Keep the answer key out of the page *(Level (b): server half in review, page half next)*
+### Keep the answer key out of the page *(Level (b): in review, PRs #39 and #41)*
 
 - **Why:** `build_page.py` inlines all of `data/prompts.json` into the
   page: every one of the 108 categories, every accepted company with its
@@ -129,14 +129,20 @@ All five "Now" items from the 2026-12-17 review, in one PR.
   Store: R2.
 - **Built, server half:** `scripts/build_keys.py` writes one file per
   scheduled day and, per Vault period, an index plus one file per category.
-  The deploy uploads them to R2 (`scripts/publish_keys.py`; a day file is
-  never overwritten once its day has started or is about to). The Worker
+  The daily workflow uploads them to R2 (`scripts/publish_keys.py`; a day
+  file is never overwritten once its day has started anywhere). The Worker
   serves `/api/day/<date>` only once the date has started somewhere (UTC+14)
   and deals `/api/vault/<period>` itself with a fresh seed (same rule as the
-  page's `vaultSet`; 1,800 deals compared, 0 differ). **Next, page half:**
-  the page fetches these instead of inlining the key, ships only hashed
-  names for the cross-pool check, and shows "couldn't load today's puzzle,
-  try again" if the Worker is down (assumed; not shipping an old key).
+  page's `vaultSet`; 1,800 deals compared, 0 differ).
+- **Built, page half:** `dist/index.html` inlines no answers, schedule or
+  names (166 KB, 87 KB compressed, was 1.4 MB / 322 KB). It fetches each
+  run's rounds, keeps only hashes of the pool's names for the cross-pool
+  check (built by a Python twin of the page's norm/keys/hash; the play test
+  compares all 14,300 against the full key), and if the Worker can't be
+  reached shows "Couldn't load today's set. Check your connection and try
+  again." (assumed; no old key shipped as a fallback). `dist/dev.html` and
+  the new `dist/artifact.html` (for Claude artifacts) inline the full key.
+  CLAUDE.md names the fetch as the second same-origin exception.
 - **Limit found in review (PR #39):** the GitHub repo is public, and
   `data/prompts.json`, `config/schedule.json` and `config/categories.json`
   hold every answer and every scheduled day. So (b) keeps answers out of
@@ -225,7 +231,30 @@ All five "Now" items from the 2026-12-17 review, in one PR.
   buyouts), or leave such companies out of that period.
 - **Effort:** small. **Who:** market-data, builder.
 
-### Hosted price store and a daily, automated data pipeline *(Next; needs a policy decision)*
+### Hosted price store and a daily, automated data pipeline *(In review: daily publish, PR #45)*
+
+- **Decided (user, 2026-12-20):** data goes live automatically when every
+  check passes; code still goes through PRs. Store: R2.
+- **Built:** `.github/workflows/daily-publish.yml` runs at 06:30 UTC (and on
+  a merge that changes categories, the schedule, the answer key or its build
+  scripts). It moves "Last 12 months" to end yesterday, downloads every
+  ticker in full, and runs the validator, `make` (with its shrink guard), the
+  new `scripts/data_guard.py` (priced answers per category and period against
+  main's answer key, impossible returns, schedule runway), the Worker tests
+  and the play test. Only if all pass does it upload the day and Vault files
+  to R2. It changes nothing in git and never republishes the page, so no
+  auto-merged PR was needed. The deploy (`pages.yml`) no longer uploads
+  puzzle data, because its committed data can be weeks older.
+- **Changed from the plan below:** full download, not incremental (about 10
+  minutes, and Yahoo's adjusted history is always current), and no daily
+  snapshot in R2 (56 MB a day would pass the free 10 GB in six months; each
+  published day file is itself the record). The freeze rule now matches the
+  Worker: a day locks once it has started anywhere (UTC+14), so the Daily
+  is built from prices about two days old.
+- **Still open:** "prices through <date>" on the page; a fallback price
+  source if Yahoo blocks us.
+
+Original proposal:
 
 - **Why:** the live game only changes when a person merges the monthly
   refresh PR. Daily mode is the "Last 12 months" period, so between

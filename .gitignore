@@ -4,4 +4,5 @@ __pycache__/
 .claude/worktrees/
 dist/
 data/prices-*.tar.gz
+worker/.wrangler/
 reports/analytics/
