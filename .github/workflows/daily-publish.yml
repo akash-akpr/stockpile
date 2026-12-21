@@ -42,9 +42,12 @@ on:
 permissions:
   contents: read
 
-# Shared with the deploy's R2 upload (pages.yml), so the two never upload at once.
+# Not shared with the deploy (pages.yml): GitHub keeps one pending run per group, so a shared
+# group could silently cancel a queued deploy. Running at the same time is safe: uploads are
+# per file, the deploy only adds files R2 lacks, and a started day is never changed. At worst a
+# brand-new file lands from the deploy's older data, and the next daily run refreshes it.
 concurrency:
-  group: puzzle-r2
+  group: daily-publish
   cancel-in-progress: false
 
 jobs:
