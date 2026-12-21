@@ -12,8 +12,8 @@
 # marked failed and the PR body says FAIL: fix it on the PR branch or close it.
 #
 # One-time setup: Settings > Actions > General > Workflow permissions >
-# tick "Allow GitHub Actions to create and approve pull requests". And the PRICES_TOKEN
-# secret: a fine-grained token with Contents read and write on the prices repo.
+# tick "Allow GitHub Actions to create and approve pull requests". And the secrets
+# CLOUDFLARE_API_TOKEN (R2 read and write on the stockpile-data bucket) and CLOUDFLARE_ACCOUNT_ID.
 
 name: Monthly price refresh
 
@@ -86,10 +86,11 @@ jobs:
 
       - name: Store the price snapshot
         env:
-          GH_TOKEN: ${{ secrets.PRICES_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::warning::No PRICES_TOKEN secret: the new prices aren't stored as a snapshot. See docs/development.md \"Price snapshot\"."
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::warning::No CLOUDFLARE_API_TOKEN secret: the new prices aren't stored as a snapshot. See docs/development.md \"Price snapshot\"."
             exit 0
           fi
           python3 scripts/prices_snapshot.py pack

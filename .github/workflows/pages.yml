@@ -32,7 +32,7 @@ concurrency:
 jobs:
   checks:
     uses: ./.github/workflows/checks.yml
-    secrets: inherit # PRICES_TOKEN, for the answer key check
+    secrets: inherit # Cloudflare R2 secrets, for the answer key check
 
   deploy:
     needs: checks

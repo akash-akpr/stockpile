@@ -267,8 +267,7 @@ All five "Now" items from the 2026-12-17 review, in one PR.
   alert within the hour; tester confirms a run that fails a guard publishes
   nothing; game-balance reruns the spread check on a few daily snapshots.
 - **Related:** "Stop committing dist/; build it in CI from a price
-  snapshot" (PR #35 builds the snapshot part, stored as a private GitHub
-  release for now; to move to R2), the monthly refresh, "Usage
+  snapshot" (PR #35 builds the snapshot part, in R2), the monthly refresh, "Usage
   analytics" (same Cloudflare account and Worker), and "Keep the answer key
   out of the page" (same R2 and Worker).
 
@@ -298,9 +297,9 @@ All five "Now" items from the 2026-12-17 review, in one PR.
   build. Building in CI from a saved snapshot makes deploys reproducible.
 - **Built:**
   - `scripts/prices_snapshot.py` packs `data/raw/` into a byte-for-byte
-    reproducible tarball (1,348 tickers, about 57 MB). It's stored as a
-    release on a **private** repo, because it's Yahoo's raw prices (see
-    "License and data terms"), and pinned by sha256 in the committed
+    reproducible tarball (1,348 tickers, about 57 MB). It's stored in the
+    Cloudflare R2 bucket `stockpile-data` with no public access, because
+    it's Yahoo's raw prices (see "License and data terms"), and pinned by sha256 in the committed
     `data/prices.lock.json`. `make prices-pull` and `make snapshot` wrap it.
     Checked: a pulled snapshot rebuilds the committed `data/prompts.json`
     byte for byte.
@@ -310,16 +309,13 @@ All five "Now" items from the 2026-12-17 review, in one PR.
     and deploys when `src/`, `data/prompts.json` or `scripts/build_page.py`
     changes. The monthly refresh uploads a new snapshot and commits the lock
     instead of `dist/`.
-  - **Still to do (user):** create the private repo, pin the first snapshot
-    and add the `PRICES_TOKEN` secret (docs/development.md "Price
-    snapshot"). Until then the answer key check is skipped, and the monthly
+  - **Still to do (user):** turn on R2, pin the first snapshot and add the
+    `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` secrets
+    (docs/development.md "Price snapshot"). Until then the answer key check is skipped, and the monthly
     refresh opens its PR without storing a snapshot (with a warning).
-  - **Relation to the hosted price store (Next):** this is the snapshot
-    half of that item, with a private GitHub release as the store instead
-    of R2 or the Actions cache. The lock file, CI check and `pull`/`push`
-    commands stay if R2 is picked later; only the upload and download
-    calls in `prices_snapshot.py` change. Incremental fetch and the daily
-    workflow are not built here.
+  - **Relation to the hosted price store (Next):** this is the R2 store
+    half of that item (the user chose R2 on 2026-12-20). Incremental fetch
+    and the daily workflow are not built here.
 - **Effort:** medium. **Who:** builder, market-data.
 - **Depends on:** the build guard and CI items above.
 

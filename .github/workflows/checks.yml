@@ -6,7 +6,7 @@
 #   3. category validator, config checks only (data/raw/ prices aren't in git)
 #   4. the answer key: data/prompts.json is what build_data.py makes from the pinned
 #      price snapshot (data/prices.lock.json), plus the full validator on those prices.
-#      Needs the PRICES_TOKEN secret (read access to the private prices repo); without
+#      Needs the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets (R2 read); without
 #      it, or before the first snapshot is pinned, the step says so and is skipped.
 #   5. builds dist/ from src/ and data/prompts.json (dist/ isn't in git) and plays it
 #      headless with tests/play.cjs
@@ -73,14 +73,15 @@ jobs:
 
       - name: Answer key matches the price snapshot
         env:
-          GH_TOKEN: ${{ secrets.PRICES_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ ! -f data/prices.lock.json ]; then
             echo "::notice::No price snapshot pinned yet (data/prices.lock.json); skipping."
             exit 0
           fi
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::notice::No PRICES_TOKEN secret (forks don't get it); skipping the answer key check."
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::notice::No CLOUDFLARE_API_TOKEN secret (forks don't get it); skipping the answer key check."
             exit 0
           fi
           python3 scripts/prices_snapshot.py pull

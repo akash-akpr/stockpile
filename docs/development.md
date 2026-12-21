@@ -16,7 +16,7 @@ There are two modes. **Daily**: everyone gets the same 5 categories each day, wi
 | `scripts/fetch_prices.py` | Downloads daily prices from Yahoo Finance into `data/raw/` (git-ignored). |
 | `scripts/schedule.py` | Extends (`extend`), repairs (`repair`) and checks (`check`) `config/schedule.json`. |
 | `scripts/prices_snapshot.py` | Packs `data/raw/` into a reproducible snapshot, uploads it and pins it in `data/prices.lock.json`, or pulls the pinned one back (see [Price snapshot](#price-snapshot)). |
-| `data/prices.lock.json` | Which price snapshot `data/prompts.json` was built from: repo, tag, sha256, ticker count. Written by `prices_snapshot.py pack`. |
+| `data/prices.lock.json` | Which price snapshot `data/prompts.json` was built from: bucket, key, sha256, ticker count. Written by `prices_snapshot.py pack`. |
 | `scripts/build_data.py` | Computes each ticker's return and leverage per period into `data/prompts.json`, plus a 32-point price path per ticker and period for the chart drawn on each guess. |
 | `src/dev.js` | Dev tools, pasted into `dist/dev.html` only (see [Dev build](#dev-build)). |
 | `scripts/build_page.py` | Inlines the data into the page and writes `dist/index.html` and `dist/dev.html`. |
@@ -25,7 +25,7 @@ There are two modes. **Daily**: everyone gets the same 5 categories each day, wi
 | `reports/balance/` | Saved balance reports. |
 | `dist/index.html` | The built, self-contained game (not in git: `make` writes it, CI builds it). Open it in a browser or host it anywhere. |
 | `dist/dev.html` | The same game plus a dev panel. Not for players. |
-| `.github/workflows/checks.yml` | On every PR and push to main: the shrink guard against the base branch, the validator (`--no-prices`), the answer key against the pinned price snapshot (with the full validator; needs the `PRICES_TOKEN` secret), the page build and `tests/play.cjs`. |
+| `.github/workflows/checks.yml` | On every PR and push to main: the shrink guard against the base branch, the validator (`--no-prices`), the answer key against the pinned price snapshot (with the full validator; needs the Cloudflare R2 secrets), the page build and `tests/play.cjs`. |
 | `.github/workflows/pages.yml` | Runs `checks.yml`, then builds and publishes `dist/index.html` (only) to GitHub Pages when `src/`, `data/prompts.json` or `scripts/build_page.py` changes on main. |
 | `.github/workflows/monthly-refresh.yml` | On the 1st of each month: rolls the periods, downloads prices, validates, rebuilds, plays the page, stores a new price snapshot and opens a PR. |
 
@@ -34,7 +34,7 @@ There are two modes. **Daily**: everyone gets the same 5 categories each day, wi
 Needs Python 3.9 or later and no packages.
 
 ```sh
-make prices-pull  # fetch the pinned price snapshot into data/raw/ (needs `gh` with access to the prices repo)
+make prices-pull  # fetch the pinned price snapshot into data/raw/ (needs `npx wrangler login` once)
 make prices   # download price history from Yahoo (skips tickers already downloaded)
 make          # build data/prompts.json and dist/index.html (and dist/dev.html)
 make snapshot # after downloading prices: pack and upload them, repoint data/prices.lock.json
@@ -62,21 +62,22 @@ One-time setup: Settings > Pages > Source "GitHub Actions"; Settings > Actions >
 
 ## Price snapshot
 
-`data/raw/` holds Yahoo's raw prices (about 57 MB packed) and isn't in git. So that any build of `data/prompts.json` can be repeated, the prices it was built from are kept as one snapshot, a release asset on the private repo named in `data/prices.lock.json` (`akash-akpr/stockpile-prices`). The lock pins it by sha256. The repo is private because the files are Yahoo's raw prices, which the page never ships (see the roadmap's "License and data terms").
+`data/raw/` holds Yahoo's raw prices (about 57 MB packed) and isn't in git. So that any build of `data/prompts.json` can be repeated, the prices it was built from are kept as one snapshot in our Cloudflare R2 bucket `stockpile-data` (key `prices/prices-<sha12>.tar.gz`), and `data/prices.lock.json` pins it by sha256. The bucket has no public access because the files are Yahoo's raw prices, which the page never ships (see the roadmap's "License and data terms").
 
 - `make prices-pull` downloads the pinned snapshot, checks its sha256 and unpacks it into `data/raw/`. It overwrites those tickers' files and leaves any others alone. In a fresh clone or a worktree, this is the first step before `make`.
-- `make snapshot` packs the files in `data/raw/` for every ticker in `config/categories.json`, writes `data/prices.lock.json` and uploads the snapshot as release `prices-<sha12>` (skipped if that tag already exists). The tarball is byte-for-byte reproducible, so the same prices always give the same tag. Commit the lock with the `data/prompts.json` built from those prices.
+- `make snapshot` packs the files in `data/raw/` for every ticker in `config/categories.json`, writes `data/prices.lock.json` and uploads the snapshot. The tarball is byte-for-byte reproducible and its key is its hash, so the same prices always give the same key and an upload never replaces different content. Commit the lock with the `data/prompts.json` built from those prices.
 - `python3 scripts/prices_snapshot.py status` says whether `data/raw/` matches the lock.
-- CI (`checks.yml`) pulls the pinned snapshot into an empty `data/raw/`, runs the full validator, rebuilds `data/prompts.json` and fails if it differs from the committed file. So a PR that changes the answer key must also change the lock, and the prices behind every live build stay on record. Without the `PRICES_TOKEN` secret (PRs from forks), or before the first snapshot exists, the step says so and is skipped.
-- The monthly refresh downloads fresh prices, then packs and uploads a new snapshot and puts the new lock in its PR. If that PR is closed, its release stays in the prices repo unused. Delete it there if you like.
+- Both use Wrangler (`wrangler r2 object get/put --remote`): locally your `npx wrangler login`, in CI the repo secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+- CI (`checks.yml`) pulls the pinned snapshot into an empty `data/raw/`, runs the full validator, rebuilds `data/prompts.json` and fails if it differs from the committed file. So a PR that changes the answer key must also change the lock, and the prices behind every live build stay on record. Without the secrets (PRs from forks), or before the first snapshot exists, the step says so and is skipped.
+- The monthly refresh downloads fresh prices, then packs and uploads a new snapshot and puts the new lock in its PR. If that PR is closed, its snapshot stays in the bucket unused (a few tens of MB; R2's free tier is 10 GB).
 
 One-time setup:
 
-1. Create the private repo `akash-akpr/stockpile-prices` (empty is fine).
+1. Turn on R2 in the Cloudflare dashboard (R2 Object Storage), then create the bucket: `npx wrangler r2 bucket create stockpile-data`.
 2. Pin the first snapshot from a full `data/raw/`: `make snapshot`, then commit `data/prices.lock.json`.
-3. Create a fine-grained token with access to that repo only, permission Contents read and write, and add it to this repo as the Actions secret `PRICES_TOKEN`.
+3. Create a Cloudflare API token with "Workers R2 Storage: Edit" on this account, and add it to the GitHub repo as the Actions secret `CLOUDFLARE_API_TOKEN`, with the account ID as `CLOUDFLARE_ACCOUNT_ID`.
 
-To use another repo, run `python3 scripts/prices_snapshot.py pack --repo owner/name` once. The lock remembers it.
+To use another bucket, run `python3 scripts/prices_snapshot.py pack --bucket NAME` once. The lock remembers it.
 
 ## Dev build
 
