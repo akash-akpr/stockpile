@@ -43,7 +43,7 @@ jobs:
           python-version: "3.12"
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
 
       - name: Shrink guard
         if: ${{ !contains(github.event.pull_request.labels.*.name, 'allow-shrink') }}
@@ -94,6 +94,11 @@ jobs:
 
       - name: Build the page
         run: python3 scripts/build_page.py
+
+      - name: Puzzle files and Worker tests
+        run: |
+          python3 scripts/build_keys.py
+          node worker/test.mjs
 
       - name: Install Playwright outside the repo
         run: |

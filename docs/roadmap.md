@@ -65,7 +65,7 @@ All five "Now" items from the 2026-12-17 review, in one PR.
 - **Related:** "Keep the answer key out of the page" (the frozen schedule
   is also what lets a server hand out one day at a time).
 
-### Keep the answer key out of the page *(Next; needs the user's decision before stage 2)*
+### Keep the answer key out of the page *(Level (b): server half in review, page half next)*
 
 - **Why:** `build_page.py` inlines all of `data/prompts.json` into the
   page: every one of the 108 categories, every accepted company with its
@@ -123,6 +123,20 @@ All five "Now" items from the 2026-12-17 review, in one PR.
     means no play), and the end of the single-file offline game. Large
     effort. Matching code moves from the page to the Worker, which makes the
     "split the game file into modules" item a prerequisite in practice.
+- **Decided (user, 2026-12-20):** level (b). The page may fetch today's
+  puzzle from our own Worker (a second same-origin exception to the
+  one-file rule), and data goes live automatically when every check passes.
+  Store: R2.
+- **Built, server half:** `scripts/build_keys.py` writes one file per
+  scheduled day and, per Vault period, an index plus one file per category.
+  The deploy uploads them to R2 (`scripts/publish_keys.py`; a day file is
+  never overwritten once its day has started or is about to). The Worker
+  serves `/api/day/<date>` only once the date has started somewhere (UTC+14)
+  and deals `/api/vault/<period>` itself with a fresh seed (same rule as the
+  page's `vaultSet`; 1,800 deals compared, 0 differ). **Next, page half:**
+  the page fetches these instead of inlining the key, ships only hashed
+  names for the cross-pool check, and shows "couldn't load today's puzzle,
+  try again" if the Worker is down (assumed; not shipping an old key).
 - **Recommended path:** do (b) as part of the hosted price store work, since
   that pipeline already writes a daily artifact and the Worker already runs
   on our domain. Do (c) only if and when real rankings are wanted, and fold
