@@ -121,10 +121,10 @@ The Vault plays the 5 most recent full calendar years one at a time, or all 5 to
 - **Payout per name:** `$2,500 × return × leverage`, rounded to the dollar, with a floor of −$2,500. Return and leverage belong to the ticker, so they're the same in every category that lists it.
 - **Going broke:** your money can't go below $0. A loss larger than what you have left takes only what is left, and hitting $0 ends the run and goes straight to the results. Simulated players follow the same rule.
 - **Stretch answers:** a company marked `stretch` is a looser fit for its category. It scores exactly like any other answer; the answer list just labels it "stretch".
-- **No-stock brands:** typing a brand on the round's `no_stock` list (brands with no stock in the game, mostly private companies) says "Red Bull isn't a stock in the game, so it can't count" and records nothing, which is different from a name that isn't on the list.
+- **No-stock brands:** typing a brand on the round's `no_stock` list (brands with no stock in the game, mostly private companies) says "Red Bull isn't a stock in the game, so it can't count" and records nothing, which is different from a name that isn't on the list. A guess that is exactly a no-stock brand from any other round (and no company's name anywhere) gets the same message, so Nordstrom needn't be listed in every round it could be typed in.
 - **Missing prices:** a company with no prices for a period (for example, it went public later) is left out of that period. The page still recognises its name and says why it can't count, such as "wasn't public yet in 2023", and records nothing. For a company marked `relisted` it says only that there are no prices for that period, since the first trading day isn't when it went public. A company with no prices for any period is dropped at build time.
 - **Letter rounds:** in a letter category ("Starts with C"), what you type has to start with the letter, so a ticker like PEP can't score there; a brand counts for the company that owns it (Cheetos for PepsiCo). There are 7: C, A, S, B, T, M and P, the letters with the most companies. Their answer lists are much longer than other rounds' (about 100 to 200).
-- **Name matching:** ticker, display name or alias, ignoring case, punctuation and "the". It also accepts a unique 4+ letter prefix, 1 to 2 typos on longer names, and a name followed by extra words ("diet coke", "coors light"), except a single word that starts many companies' names ("american", "first"). No-stock brands also match a unique 4+ letter start or their last word ("kaiser", "yankees"). Matching only looks at the current round's companies and no-stock brands, with two guards:
+- **Name matching:** ticker, display name or alias, ignoring case, punctuation and "the". It also accepts a unique 4+ letter prefix, 1 to 2 typos on longer names (two neighbouring letters swapped, "ceasars", count as one), and a name followed by extra words ("diet coke", "coors light"), except a single word that starts many companies' names ("american", "first"). No-stock brands also match a unique 4+ letter start or their last word ("kaiser", "yankees"). Matching only looks at the current round's companies and no-stock brands, with two guards:
   - A guess that is exactly the name, alias or ticker of another company, or a no-stock brand, anywhere in the pool is a miss, never a near match ("apple" is Apple, so it doesn't count as Applebee's). The one exception is when the near match is the same company (same ticker).
   - A typo match doesn't score straight away. It asks "Did you mean …?", and the player confirms with Enter on the empty box or a tap on the name. Typing anything else drops the question.
 
@@ -143,6 +143,32 @@ players per day, games, finishes and shares, returning players, guess
 outcomes, top misses (alias candidates), categories, a players table and the
 full guess log; click a player to filter the page to them.
 
+`make misses` writes `reports/analytics/misses-<date>.md`: the last 7 days'
+misses grouped by round and typed text, most players first, each with an idea
+for a fix (add a company that's already in another round, an alias for a
+close name, or "new?"), plus "Did you mean" offers players didn't take.
+Nothing is changed automatically: a person picks the fixes. The report holds
+what players typed, so it stays git-ignored; the repo is public, so a fix's
+PR names only what it adds, never the report. Options:
+`make misses ARGS="--days 30"`.
+
+### Weekly report
+
+`scripts/analytics/weekly.sh` runs `misses.py` and `dashboard.py --no-open`
+and posts a macOS notification. A LaunchAgent on the maintainer's Mac runs it
+from the main checkout every Monday at 9:07, logging to
+`reports/analytics/weekly.log`:
+
+```sh
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/app.stockpilegame.weekly.plist  # turn on
+launchctl kickstart gui/$(id -u)/app.stockpilegame.weekly                             # run now
+launchctl bootout gui/$(id -u)/app.stockpilegame.weekly                               # turn off
+```
+
+The plist runs `/bin/sh <checkout>/scripts/analytics/weekly.sh` with
+`StartCalendarInterval` Weekday 1, Hour 9, Minute 7. It needs the credentials
+in `~/.config/stockpile/cf.env`, which stay on that machine.
+
 It needs `CF_ACCOUNT_ID` and `CF_API_TOKEN` (Account Analytics: Read; Zone
 Analytics: Read adds traffic) in the environment or in
 `~/.config/stockpile/cf.env`. The output holds player IDs and typed guesses,
@@ -151,7 +177,7 @@ publish it. Options: `make dashboard ARGS="--days 30 --no-open"`.
 
 ## Stocks listed abroad
 
-Most of the pool trades on US exchanges. About 100 well-known companies that don't (Nestlé, LVMH, Samsung, Nintendo, Hyundai, Inditex (Zara)) use their home listing, written as Yahoo spells it: `NESN.SW`, `MC.PA`, `005930.KS`, `7974.T`. Their US over-the-counter tickers (NSRGY and the like) trade a tenth as much or less, so ranked by dollar volume nearly all of them would be 3x, Nestlé included.
+Most of the pool trades on US exchanges. About 100 well-known companies that don't (Nestlé, LVMH, Samsung, Nintendo, Hyundai, Inditex (Zara)) use their home listing, written as Yahoo spells it: `NESN.SW`, `MC.PA`, `005930.KS`, `7974.T`. Their US over-the-counter tickers (NSRGY and the like) trade a tenth as much or less, so ranked by dollar volume nearly all of them would be 3x, Nestlé included. A company whose only listing is a US over-the-counter ticker (Luckin Coffee, LKNCY) uses that.
 
 - **Prices:** `fetch_prices.py` reads each file's currency and downloads that currency's daily rate to US dollars (`CHFUSD=X`, `JPYUSD=X`, ...) into `data/raw/`. London prices are in pence (`GBp`) and are scaled to pounds. The rate files go into the price snapshot with the tickers.
 - **Conversion:** `build_data.py` dates each bar in the exchange's time zone and multiplies the close and adjusted close by that day's rate (the last one before it when currency markets were shut). Returns are what a US investor would have made: the stock's move times the currency's.

@@ -152,8 +152,9 @@ def usd_rate(iso):
         res = json.loads(f.read_text())["chart"]["result"] if f.exists() else None
         if res:
             r = res[0]
-            off = r["meta"].get("gmtoffset") or 0
-            pts = sorted((datetime.datetime.fromtimestamp(x + off, datetime.timezone.utc).strftime("%Y-%m-%d"), c)
+            # Yahoo stamps each day's rate at London midnight (23:00 UTC in summer), and the
+            # file's gmtoffset is only today's, so date each bar by its UTC midday instead.
+            pts = sorted((datetime.datetime.fromtimestamp(x + 12 * 3600, datetime.timezone.utc).strftime("%Y-%m-%d"), c)
                          for x, c in zip(r["timestamp"], r["indicators"]["quote"][0]["close"]) if c)
             if pts:
                 ds, vs = [p[0] for p in pts], [p[1] for p in pts]

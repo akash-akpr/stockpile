@@ -19,7 +19,7 @@ document.title='DEV · '+document.title;
 // current round. Returns {t: ticker} for a company, {ns: brand} for a no-stock brand, {ask: ticker} for a
 // "Did you mean" near miss, or null.
 window.devMatch=(k,q)=>{const p=RAW[k],its=p.items,r=match(q,its.map(it=>[...keys(it)]),(p.no_stock||[]).map(norm),its.map(it=>it[0]));
-  return !r?null:r.ns!==undefined?{ns:p.no_stock[r.ns]}:r.ask?{ask:its[r.i][0]}:{t:its[r.i][0]}};
+  return !r?null:r.ns!==undefined?{ns:p.no_stock[r.ns]}:r.nb?{ns:r.nb}:r.ask?{ask:its[r.i][0]}:{t:its[r.i][0]}};
 window.devNorm=norm;
 
 const css=document.createElement('style');

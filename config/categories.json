@@ -5954,7 +5954,8 @@
    "Asus",
    "Acer",
    "Razer",
-   "Roomba"
+   "Roomba",
+   "Whoop"
   ],
   "companies": [
    {
@@ -6008,7 +6009,8 @@
     "aliases": [
      "surface",
      "xbox",
-     "microsoft"
+     "microsoft",
+     "windows"
     ]
    },
    {
@@ -7894,7 +7896,8 @@
    {
     "ticker": "3750.HK",
     "name": "CATL",
-    "aliases": []
+    "aliases": [],
+    "relisted": true
    },
    {
     "ticker": "ENR.DE",
@@ -9791,7 +9794,8 @@
     "aliases": [
      "purex",
      "snuggle",
-     "henkel"
+     "henkel",
+     "all"
     ]
    },
    {
@@ -10750,7 +10754,13 @@
    "Four Seasons",
    "David Yurman",
    "Pandora",
-   "Swarovski"
+   "Swarovski",
+   "Nordstrom",
+   "Shane Company",
+   "Saks Fifth Avenue",
+   "Neiman Marcus",
+   "Aston Martin",
+   "McLaren"
   ],
   "companies": [
    {
@@ -10923,6 +10933,22 @@
     "stretch": true
    },
    {
+    "ticker": "M",
+    "name": "Bloomingdale's (Macy's)",
+    "aliases": [
+     "bloomingdales",
+     "bloomies",
+     "macys"
+    ],
+    "stretch": true
+   },
+   {
+    "ticker": "TSLA",
+    "name": "Tesla",
+    "aliases": [],
+    "stretch": true
+   },
+   {
     "ticker": "MC.PA",
     "name": "Louis Vuitton (LVMH)",
     "aliases": [
@@ -10995,6 +11021,20 @@
     "ticker": "MONC.MI",
     "name": "Moncler",
     "aliases": []
+   },
+   {
+    "ticker": "P911.DE",
+    "name": "Porsche",
+    "aliases": []
+   },
+   {
+    "ticker": "MBG.DE",
+    "name": "Mercedes-Benz",
+    "aliases": [
+     "mercedes",
+     "benz",
+     "mercedesbenz"
+    ]
    }
   ]
  },
@@ -12438,7 +12478,8 @@
    "Roland",
    "Steinway",
    "Sweetwater",
-   "DistroKid"
+   "DistroKid",
+   "HYBE"
   ],
   "companies": [
    {
@@ -15371,7 +15412,9 @@
    "Simmons",
    "Nectar",
    "Pier 1",
-   "At Home"
+   "At Home",
+   "Eight Sleep",
+   "8 Sleep"
   ],
   "companies": [
    {
@@ -15433,7 +15476,9 @@
      "sealy",
      "stearns and foster",
      "mattress firm",
-     "somnigroup"
+     "somnigroup",
+     "sleep train",
+     "sleepys"
     ]
    },
    {
@@ -17384,7 +17429,8 @@
    {
     "ticker": "3750.HK",
     "name": "CATL",
-    "aliases": []
+    "aliases": [],
+    "relisted": true
    },
    {
     "ticker": "LKNCY",
@@ -18924,7 +18970,8 @@
    {
     "ticker": "NATU3.SA",
     "name": "Natura",
-    "aliases": []
+    "aliases": [],
+    "relisted": true
    }
   ],
   "group": "hard"
@@ -24115,6 +24162,14 @@
     ]
    },
    {
+    "ticker": "COST",
+    "name": "Costco gas",
+    "aliases": [
+     "costco"
+    ],
+    "stretch": true
+   },
+   {
     "ticker": "3382.T",
     "name": "7-Eleven (Seven & i)",
     "aliases": [
@@ -24264,7 +24319,12 @@
    {
     "ticker": "CZR",
     "name": "Caesars",
-    "aliases": []
+    "aliases": [
+     "caesar",
+     "caesars palace",
+     "caesars entertainment",
+     "harrahs"
+    ]
    },
    {
     "ticker": "DKNG",
@@ -26107,6 +26167,48 @@
     "aliases": [
      "botox"
     ],
+    "stretch": true
+   },
+   {
+    "ticker": "LLY",
+    "name": "Eli Lilly (insulin, Mounjaro)",
+    "aliases": [
+     "eli lilly",
+     "lilly",
+     "humulin",
+     "mounjaro",
+     "zepbound"
+    ],
+    "stretch": true
+   },
+   {
+    "ticker": "AMGN",
+    "name": "Amgen",
+    "aliases": [],
+    "stretch": true
+   },
+   {
+    "ticker": "MRNA",
+    "name": "Moderna (mRNA)",
+    "aliases": [
+     "moderna"
+    ],
+    "stretch": true
+   },
+   {
+    "ticker": "NVO",
+    "name": "Novo Nordisk (Ozempic)",
+    "aliases": [
+     "novo nordisk",
+     "ozempic",
+     "wegovy"
+    ],
+    "stretch": true
+   },
+   {
+    "ticker": "REGN",
+    "name": "Regeneron",
+    "aliases": [],
     "stretch": true
    },
    {
