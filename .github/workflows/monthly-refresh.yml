@@ -3,7 +3,7 @@
 #      (the "Last 12 months" window ends on that day; Vault years roll in each January)
 #   2. downloads every ticker's prices from Yahoo, then validates and rebuilds the page
 #   3. plays the new page headless with tests/play.cjs
-#   4. packs the new prices into a snapshot and uploads it to the private prices repo
+#   4. packs the new prices into a snapshot and uploads it to the R2 bucket stockpile-data
 #      (scripts/prices_snapshot.py), so the build can be repeated and checked
 #   5. opens a PR with the new periods.json, prompts.json and prices.lock.json
 #      (dist/ isn't in git; pages.yml builds it on merge)

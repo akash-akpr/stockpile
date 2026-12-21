@@ -309,10 +309,10 @@ All five "Now" items from the 2026-12-17 review, in one PR.
     and deploys when `src/`, `data/prompts.json` or `scripts/build_page.py`
     changes. The monthly refresh uploads a new snapshot and commits the lock
     instead of `dist/`.
-  - **Still to do (user):** turn on R2, pin the first snapshot and add the
-    `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` secrets
-    (docs/development.md "Price snapshot"). Until then the answer key check is skipped, and the monthly
-    refresh opens its PR without storing a snapshot (with a warning).
+  - **Set up 2026-12-20:** R2 on, bucket `stockpile-data` created, first
+    snapshot `prices-7592c9eb569c` pinned, and the `CLOUDFLARE_API_TOKEN` /
+    `CLOUDFLARE_ACCOUNT_ID` secrets added. CI's answer key check runs and
+    passes.
   - **Relation to the hosted price store (Next):** this is the R2 store
     half of that item (the user chose R2 on 2026-12-20). Incremental fetch
     and the daily workflow are not built here.

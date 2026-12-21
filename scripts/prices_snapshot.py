@@ -21,9 +21,10 @@ pull and push use Wrangler (`wrangler r2 object get/put --remote`; the installed
 `wrangler`, else `npx wrangler@4`): locally your `wrangler login`, in CI the
 CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets (a token with R2 read and write
 on the bucket). The bucket has no public access because the files are Yahoo's raw
-prices, which the page never ships (see docs/roadmap.md "License and data terms"). pack takes only the tickers in config/categories.json (--all for every file). pull
-overwrites the snapshot's files in data/raw/ and leaves other files there
-alone (it lists them); start from an empty data/raw/ for an exact copy, as CI does.
+prices, which the page never ships (see docs/roadmap.md "License and data terms").
+pack takes only the tickers in config/categories.json (--all for every file). pull
+overwrites the snapshot's files in data/raw/ and leaves other files there alone (it
+lists them); start from an empty data/raw/ for an exact copy, as CI does.
 --raw DIR and --lock FILE point at other places (used by the tests of this script).
 """
 import argparse, gzip, hashlib, io, json, os, pathlib, re, shutil, subprocess, sys, tarfile, tempfile

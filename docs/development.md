@@ -69,7 +69,7 @@ One-time setup: Settings > Pages > Source "GitHub Actions"; Settings > Actions >
 - `python3 scripts/prices_snapshot.py status` says whether `data/raw/` matches the lock.
 - Both use Wrangler (`wrangler r2 object get/put --remote`): locally your `npx wrangler login`, in CI the repo secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 - CI (`checks.yml`) pulls the pinned snapshot into an empty `data/raw/`, runs the full validator, rebuilds `data/prompts.json` and fails if it differs from the committed file. So a PR that changes the answer key must also change the lock, and the prices behind every live build stay on record. Without the secrets (PRs from forks), or before the first snapshot exists, the step says so and is skipped.
-- The monthly refresh downloads fresh prices, then packs and uploads a new snapshot and puts the new lock in its PR. If that PR is closed, its snapshot stays in the bucket unused (a few tens of MB; R2's free tier is 10 GB).
+- The monthly refresh downloads fresh prices, then packs and uploads a new snapshot and puts the new lock in its PR. If that PR is closed, its snapshot stays in the bucket unused (a few tens of MB; R2's free tier is 10 GB). If the upload fails (R2 down, token expired), the run fails and opens no PR, on purpose: a PR whose lock names a missing snapshot would fail the answer key check. Rerun it from the Actions tab.
 
 One-time setup:
 
