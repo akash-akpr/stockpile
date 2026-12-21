@@ -1,6 +1,8 @@
 # Publishes fresh puzzle data every day, with no PR and no human step, when every check
 # passes (user decision 2026-12-20: data goes live on green checks; code still goes through PRs).
-#   1. moves "Last 12 months" to end yesterday (scripts/roll_periods.py, not committed)
+#   1. moves "Last 12 months" to end yesterday (scripts/roll_periods.py --daily-only, not
+#      committed). The Vault years stay as main has them: they roll each January with the
+#      monthly refresh PR, which also redeploys the page that labels them.
 #   2. downloads every ticker's prices from Yahoo (full history, so dividend and split
 #      adjustments are always current)
 #   3. checks: category validator, `make` (with build_data's own shrink guard),
@@ -64,7 +66,7 @@ jobs:
 
       - name: Move "Last 12 months" to end yesterday
         run: |
-          python3 scripts/roll_periods.py
+          python3 scripts/roll_periods.py --daily-only
           git diff --stat -- config/periods.json
 
       - name: Download prices
@@ -119,8 +121,8 @@ jobs:
           {
             echo "### Daily puzzle publish: prices through ${through}"
             echo
-            for f in guard publish; do [ -f /tmp/$f.txt ] && { echo '```'; tail -n 15 /tmp/$f.txt; echo '```'; }; done
-            [ -f /tmp/play.txt ] && { echo '```'; tail -n 1 /tmp/play.txt; echo '```'; }
+            for f in guard publish; do if [ -f /tmp/$f.txt ]; then echo '```'; tail -n 15 /tmp/$f.txt; echo '```'; fi; done
+            if [ -f /tmp/play.txt ]; then echo '```'; tail -n 1 /tmp/play.txt; echo '```'; fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4

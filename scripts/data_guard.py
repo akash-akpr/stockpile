@@ -77,8 +77,7 @@ def main():
         print(f"WARN {w}")
     for f in fails:
         print(f"FAIL {f}")
-    total = {k: v for k, v in counts(new).items()}
-    print(f"{'FAIL' if fails else 'PASS'}: {len(new['prompts'])} categories, {sum(total.values())} priced (answer, period) pairs")
+    print(f"{'FAIL' if fails else 'PASS'}: {len(new['prompts'])} categories, {sum(counts(new).values())} priced (answer, period) pairs")
     sys.exit(1 if fails else 0)
 
 
