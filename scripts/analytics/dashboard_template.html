@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Stockpile usage</title>
+<style>
+:root {
+  color-scheme: light;
+  --paper: #f6f3ec; --surface: #ffffff; --ink: #191919; --ink-2: #5f5f5f; --rule: #d9d4c8;
+  --grid: #e7e2d7; --hover: #efeadf;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894;
+  --good: #0a7d24; --bad: #c8312f;
+  --display: "Barlow Condensed", "Avenir Next Condensed", "Helvetica Neue", "Arial Narrow", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root { color-scheme: dark;
+    --paper: #141414; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --rule: #333;
+    --grid: #2a2a2a; --hover: #232323;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --good: #3fbf5f; --bad: #eb6263; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink);
+  font: 15px/1.45 "Avenir Next", "Helvetica Neue", Helvetica, Arial, sans-serif; }
+main { max-width: 1180px; margin: 0 auto; padding: 28px 24px 80px; }
+header { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 28px;
+  border-bottom: 3px solid var(--ink); padding-bottom: 14px; }
+h1 { font: 800 44px/0.95 var(--display); letter-spacing: -0.5px; margin: 0; text-transform: uppercase; }
+h2 { font: 800 22px/1.1 var(--display); text-transform: uppercase; letter-spacing: 0.3px;
+  margin: 0 0 4px; }
+.sub { color: var(--ink-2); font-size: 13px; }
+.filters { margin-left: auto; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.seg { display: inline-flex; border: 1.5px solid var(--ink); }
+.seg button { font: 600 13px var(--mono); padding: 6px 12px; border: 0; background: none;
+  color: var(--ink); cursor: pointer; }
+.seg button + button { border-left: 1.5px solid var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.seg button:focus-visible, .chip:focus-visible, th button:focus-visible, tr[tabindex]:focus-visible {
+  outline: 2px solid var(--s1); outline-offset: 2px; }
+.chip { font: 600 13px var(--mono); padding: 6px 10px; border: 1.5px solid var(--ink);
+  background: var(--ink); color: var(--paper); cursor: pointer; }
+.chip[hidden] { display: none; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  border-bottom: 1px solid var(--rule); }
+.kpi { padding: 18px 16px 16px 0; }
+.kpi + .kpi { padding-left: 16px; border-left: 1px solid var(--rule); }
+.kpi .label { font-size: 12px; color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.6px; }
+.kpi .value { font: 800 46px/1 var(--display); font-variant-numeric: tabular-nums; margin: 4px 0 2px; }
+.kpi .note { font: 12px var(--mono); color: var(--ink-2); }
+.notice { font-size: 13px; color: var(--ink-2); margin: 10px 0 0; }
+section { padding: 26px 0 8px; border-bottom: 1px solid var(--rule); }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 0 40px; }
+.blurb { font-size: 13px; color: var(--ink-2); margin: 0 0 12px; max-width: 70ch; }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart text { font: 11px var(--mono); fill: var(--ink-2); }
+.chart .gridline { stroke: var(--grid); stroke-width: 1; }
+.chart .axis { stroke: var(--ink-2); stroke-width: 1; }
+.legend { display: flex; gap: 16px; font-size: 13px; margin: 2px 0 8px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px;
+  vertical-align: -1px; }
+.tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--paper);
+  font: 12px/1.45 var(--mono); padding: 7px 9px; white-space: nowrap; z-index: 9; opacity: 0;
+  transition: opacity 120ms ease-out; }
+.tip.on { opacity: 1; }
+.tip i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; font-weight: 600; color: var(--ink-2); font-size: 11px; text-transform: uppercase;
+  letter-spacing: 0.5px; border-bottom: 1.5px solid var(--ink); padding: 6px 8px 5px 0; white-space: nowrap; }
+th button { all: unset; cursor: pointer; }
+th button::after { content: ""; margin-left: 4px; }
+th[aria-sort="descending"] button::after { content: "▼"; font-size: 8px; }
+th[aria-sort="ascending"] button::after { content: "▲"; font-size: 8px; }
+td { border-bottom: 1px solid var(--grid); padding: 6px 8px 6px 0; vertical-align: top; }
+td.n, th.n { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+td.mono { font-family: var(--mono); }
+td.typed { font-family: var(--mono); max-width: 28ch; overflow-wrap: anywhere; }
+tr[tabindex] { cursor: pointer; }
+tr[tabindex]:hover td { background: var(--hover); }
+.bar { display: inline-block; height: 8px; background: var(--s1); border-radius: 0 2px 2px 0;
+  vertical-align: 0; margin-left: 8px; }
+.res { font: 600 11px var(--mono); text-transform: uppercase; }
+.res.hit, .res.confirm { color: var(--good); }
+.res.miss, .res.letter, .res.gone, .res.nostock { color: var(--bad); }
+.scroll { max-height: 520px; overflow: auto; }
+.scroll thead th { position: sticky; top: 0; background: var(--paper); }
+.empty { color: var(--ink-2); font-size: 13px; padding: 12px 0; }
+.more { font-size: 12px; color: var(--ink-2); margin-top: 6px; }
+details.table-view summary { font-size: 12px; color: var(--ink-2); cursor: pointer; margin: 6px 0; }
+@media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } h1 { font-size: 34px; } }
+@media (prefers-reduced-motion: reduce) { .tip { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Stockpile usage</h1>
+      <div class="sub" id="built"></div>
+    </div>
+    <div class="filters">
+      <button class="chip" id="player-chip" hidden title="Show every player again"></button>
+      <div class="seg" role="group" aria-label="Date range">
+        <button data-range="1">Today</button>
+        <button data-range="7">7 days</button>
+        <button data-range="30">30 days</button>
+        <button data-range="0" aria-pressed="true">All</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="kpis" id="kpis"></div>
+  <p class="notice" id="notice"></p>
+
+  <section>
+    <h2>Players per day</h2>
+    <p class="blurb">Distinct player IDs that sent any event that day (your local time).</p>
+    <div class="chart" id="ch-players"></div>
+  </section>
+
+  <section>
+    <h2>Games, finishes and shares per day</h2>
+    <p class="blurb">Start pressed, result screen reached, Share pressed (share sheet or copy).</p>
+    <div class="chart" id="ch-funnel"></div>
+  </section>
+
+  <section id="traffic-sec">
+    <h2>Site traffic</h2>
+    <p class="blurb">Page views on stockpilegame.app from Cloudflare, per UTC day. Unique IPs, in the tooltip,
+      include bots and link-preview crawlers, so they run well above real players.</p>
+    <div class="chart" id="ch-traffic"></div>
+  </section>
+
+  <section class="grid2">
+    <div>
+      <h2>Guesses by outcome</h2>
+      <p class="blurb">What happened to each name typed.</p>
+      <div id="t-outcomes"></div>
+    </div>
+    <div>
+      <h2>Coming back</h2>
+      <p class="blurb">Games started, by days played in the last 7 on that device (counted in the browser).</p>
+      <div id="t-d7"></div>
+    </div>
+  </section>
+
+  <section class="grid2">
+    <div>
+      <h2>Top misses</h2>
+      <p class="blurb">Names typed that weren't on the list: candidates for a missing alias or company.</p>
+      <div id="t-misses"></div>
+    </div>
+    <div>
+      <h2>Most-named companies</h2>
+      <p class="blurb">Scored guesses by ticker.</p>
+      <div id="t-hits"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Categories</h2>
+    <p class="blurb">Rounds played per category, names given, how often a round ended with none, and the average round result.</p>
+    <div id="t-cats"></div>
+  </section>
+
+  <section>
+    <h2>Players</h2>
+    <p class="blurb">Select a player to filter the whole page to them.</p>
+    <div id="t-players"></div>
+  </section>
+
+  <section>
+    <h2>Guess log</h2>
+    <p class="blurb">Every guess, newest first.</p>
+    <div id="t-guesses"></div>
+  </section>
+</main>
+<div class="tip" id="tip" role="status"></div>
+
+<script type="application/json" id="data">__DATA__</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("data").textContent);
+// Row layout (see dashboard.py): ts, event, day, period, cat, player, game, typed,
+// outcome, ticker, r, n, g, bank, broke, d7, secs, weight
+const TS=0, EV=1, PERIOD=3, CAT=4, PL=5, GAME=6, TYPED=7, RES=8, TK=9, R=10, N=11, G=12,
+  BANK=13, BROKE=14, D7=15, SECS=16, W=17;
+const state = { range: 0, player: null };
+
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => Math.round(n).toLocaleString();
+const pct = (a, b) => b ? Math.round(100 * a / b) + "%" : "–";
+const money = (n) => (n < 0 ? "−$" : "$") + fmt(Math.abs(n));
+const localDay = (ts) => { const d = new Date(ts * 1000);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const shortDay = (s) => { const [, m, d] = s.split("-"); return +m + "/" + +d; };
+const catName = (id) => D.cats[id] || id || "–";
+const shortId = (id) => id ? id.slice(0, 8) : "no ID";
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v);
+  }
+  // Text only, never HTML: guesses are typed by players.
+  for (const k of kids) if (k != null) e.append(k instanceof Node ? k : String(k));
+  return e;
+}
+function svgEl(tag, attrs) {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  return e;
+}
+
+function filtered() {
+  let rows = D.events;
+  if (state.range) {
+    const start = new Date(); start.setHours(0, 0, 0, 0);
+    start.setDate(start.getDate() - (state.range - 1));
+    const cut = start.getTime() / 1000;
+    rows = rows.filter((r) => r[TS] >= cut);
+  }
+  if (state.player) rows = rows.filter((r) => r[PL] === state.player);
+  return rows;
+}
+const sumW = (rows) => rows.reduce((s, r) => s + r[W], 0);
+function groupSum(rows, keyFn) {
+  const m = new Map();
+  for (const r of rows) { const k = keyFn(r); m.set(k, (m.get(k) || 0) + r[W]); }
+  return m;
+}
+
+// ---- days axis: every day from first event (or range start) to today
+function dayList(rows) {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  let first;
+  if (state.range) { first = new Date(today); first.setDate(first.getDate() - (state.range - 1)); }
+  else if (rows.length) { first = new Date(rows[0][TS] * 1000); first.setHours(0, 0, 0, 0); }
+  else first = today;
+  const out = [];
+  for (const d = new Date(first); d <= today; d.setDate(d.getDate() + 1)) out.push(localDay(d.getTime() / 1000));
+  return out;
+}
+
+// ---- tooltip
+const tip = $("tip");
+function showTip(evt, lines) {
+  tip.replaceChildren(...lines.flatMap((l, i) => {
+    const row = typeof l === "string" ? [l] : [el("i", { style: "background:" + l[0] }), l[1]];
+    return i ? [el("br"), ...row] : row;
+  }));
+  tip.classList.add("on");
+  const x = Math.min(evt.clientX + 14, innerWidth - tip.offsetWidth - 8);
+  const y = Math.max(8, evt.clientY - tip.offsetHeight - 12);
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+const hideTip = () => tip.classList.remove("on");
+
+// ---- bar chart: one or more series per day, grouped. series = [{name, color, values[]}]
+function niceMax(v) {
+  if (v <= 4) return Math.max(v, 1) <= 2 ? 2 : 4;
+  const p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p;
+  return (f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+}
+function barChart(host, days, series, extraTip) {
+  host.replaceChildren();
+  if (series.length > 1) host.append(el("div", { class: "legend" },
+    ...series.map((s) => el("span", {}, el("i", { style: "background:" + s.color }), s.name))));
+  const W0 = 1100, H = 220, ml = 40, mr = 8, mt = 8, mb = 26;
+  const iw = W0 - ml - mr, ih = H - mt - mb;
+  const max = niceMax(Math.max(0, ...series.flatMap((s) => s.values)));
+  const svg = svgEl("svg", { viewBox: `0 0 ${W0} ${H}`, role: "img",
+    "aria-label": series.map((s) => s.name).join(", ") + " per day" });
+  for (let i = 0; i <= 4; i++) {
+    const y = mt + ih - (ih * i) / 4, v = (max * i) / 4;
+    svg.append(svgEl("line", { x1: ml, x2: W0 - mr, y1: y, y2: y, class: i ? "gridline" : "axis" }));
+    const t = svgEl("text", { x: ml - 6, y: y + 4, "text-anchor": "end" });
+    t.textContent = Number.isInteger(v) ? v : v.toFixed(1); svg.append(t);
+  }
+  const slot = iw / Math.max(days.length, 1), gap = 2;
+  const groupW = Math.min(slot * 0.72, 22 * series.length + gap * (series.length - 1));
+  const bw = (groupW - gap * (series.length - 1)) / series.length;
+  const labelEvery = Math.ceil(days.length / 14);
+  days.forEach((day, i) => {
+    const x0 = ml + slot * i + (slot - groupW) / 2;
+    series.forEach((s, j) => {
+      const v = s.values[i]; if (!v) return;
+      const h = Math.max(1.5, (ih * v) / max), x = x0 + j * (bw + gap), y = mt + ih - h, rr = Math.min(4, bw / 2, h);
+      svg.append(svgEl("path", { fill: s.color,
+        d: `M${x},${mt + ih}V${y + rr}Q${x},${y} ${x + rr},${y}H${x + bw - rr}Q${x + bw},${y} ${x + bw},${y + rr}V${mt + ih}Z` }));
+    });
+    if (i % labelEvery === 0) {
+      const t = svgEl("text", { x: ml + slot * (i + 0.5), y: H - 8, "text-anchor": "middle" });
+      t.textContent = shortDay(day); svg.append(t);
+    }
+    // hit target: the whole day column
+    const hit = svgEl("rect", { x: ml + slot * i, y: mt, width: slot, height: ih, fill: "transparent" });
+    const lines = () => [day, ...series.map((s) => [s.color, s.name + ": " + fmt(s.values[i])]),
+      ...(extraTip ? extraTip(i) : [])];
+    hit.addEventListener("mousemove", (e) => showTip(e, lines()));
+    hit.addEventListener("mouseleave", hideTip);
+    svg.append(hit);
+  });
+  host.append(svg);
+  // table view of the same numbers
+  const det = el("details", { class: "table-view" }, el("summary", {}, "Table view"));
+  det.append(makeTable(
+    [{ k: "day", label: "Day" }, ...series.map((s, j) => ({ k: "s" + j, label: s.name, num: true }))],
+    days.map((d, i) => Object.fromEntries([["day", d], ...series.map((s, j) => ["s" + j, s.values[i]])])),
+    { sort: "day", dir: -1 }));
+  host.append(det);
+}
+
+// ---- sortable table. cols: {k, label, num, fmt(v,row), cls}
+function makeTable(cols, rows, opts = {}) {
+  if (!rows.length) return el("div", { class: "empty" }, "Nothing in this range yet.");
+  let sortK = opts.sort || null, dir = opts.dir || -1;
+  const wrap = el("div", { class: opts.scroll ? "scroll" : "" });
+  const limit = opts.limit || Infinity;
+  function render() {
+    const sorted = sortK ? [...rows].sort((a, b) => {
+      const x = a[sortK], y = b[sortK];
+      return (x < y ? -1 : x > y ? 1 : 0) * dir;
+    }) : rows;
+    const thead = el("thead", {}, el("tr", {}, ...cols.map((c) => {
+      const th = el("th", { class: c.num ? "n" : "" },
+        el("button", { onclick: () => { if (sortK === c.k) dir = -dir; else { sortK = c.k; dir = c.num ? -1 : 1; } render(); } }, c.label));
+      if (sortK === c.k) th.setAttribute("aria-sort", dir < 0 ? "descending" : "ascending");
+      return th;
+    })));
+    const tbody = el("tbody", {}, ...sorted.slice(0, limit).map((row) => {
+      const tr = el("tr", {}, ...cols.map((c) => {
+        const v = c.fmt ? c.fmt(row[c.k], row) : row[c.k];
+        return el("td", { class: (c.num ? "n " : "") + (c.cls || "") }, v);
+      }));
+      if (opts.onRow) {
+        tr.setAttribute("tabindex", "0");
+        tr.addEventListener("click", () => opts.onRow(row));
+        tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); opts.onRow(row); } });
+      }
+      return tr;
+    }));
+    const kids = [el("table", {}, thead, tbody)];
+    if (sorted.length > limit) kids.push(el("div", { class: "more" }, `Showing ${limit} of ${fmt(sorted.length)}.`));
+    wrap.replaceChildren(...kids);
+  }
+  render();
+  return wrap;
+}
+const resTag = (v) => el("span", { class: "res " + v }, v || "–");
+const withBar = (max) => (v) => el("span", {}, fmt(v), el("span", { class: "bar", style: `width:${Math.round(60 * v / (max || 1))}px` }));
+
+// ---- render everything
+function render() {
+  const rows = filtered();
+  const ev = (name) => rows.filter((r) => r[EV] === name);
+  const starts = ev("start"), finishes = ev("finish"), shares = ev("share"), guesses = ev("guess"), rounds = ev("round");
+  const withId = rows.filter((r) => r[PL]);
+  const players = new Set(withId.map((r) => r[PL]));
+  const daysByPlayer = new Map();
+  for (const r of withId) { if (!daysByPlayer.has(r[PL])) daysByPlayer.set(r[PL], new Set()); daysByPlayer.get(r[PL]).add(localDay(r[TS])); }
+  const returning = [...daysByPlayer.values()].filter((s) => s.size >= 2).length;
+  const sharers = new Set(shares.filter((r) => r[PL]).map((r) => r[PL]));
+  const hits = guesses.filter((r) => r[RES] === "hit" || r[RES] === "confirm");
+  const nStart = sumW(starts), nFin = sumW(finishes), nShare = sumW(shares), nGuess = sumW(guesses);
+
+  const kpi = (label, value, note) => el("div", { class: "kpi" },
+    el("div", { class: "label" }, label), el("div", { class: "value" }, value), el("div", { class: "note" }, note));
+  $("kpis").replaceChildren(
+    kpi("Players", fmt(players.size), state.player ? shortId(state.player) : "unique IDs"),
+    kpi("Returning", fmt(returning), pct(returning, players.size) + " played 2+ days"),
+    kpi("Games started", fmt(nStart), players.size ? (nStart / players.size).toFixed(1) + " per player" : ""),
+    kpi("Finished", fmt(nFin), pct(nFin, nStart) + " of starts"),
+    kpi("Shares", fmt(nShare), pct(nShare, nFin) + " of finishes" + (sharers.size ? " · " + sharers.size + " sharers" : "")),
+    kpi("Guesses", fmt(nGuess), pct(sumW(hits), nGuess) + " scored"),
+  );
+  const noId = rows.filter((r) => !r[PL]);
+  const parts = [`Built ${new Date(D.built).toLocaleString()} from the last ${D.days} days of events. Rerun "make dashboard" to refresh.`];
+  if (noId.length) parts.push(`${fmt(sumW(noId))} events from before player IDs (added 2026-12-20) count in the totals but not in player counts; guess logging started at the same time.`);
+  if (D.truncated) parts.push("The event pull hit its row limit, so the oldest days are missing.");
+  $("notice").textContent = parts.join(" ");
+  $("built").textContent = state.player ? "Filtered to player " + state.player : "All players";
+
+  // charts
+  const days = dayList(rows), idx = new Map(days.map((d, i) => [d, i]));
+  const perDay = (rs) => { const v = days.map(() => 0); for (const r of rs) { const i = idx.get(localDay(r[TS])); if (i != null) v[i] += r[W]; } return v; };
+  const pd = days.map(() => new Set());
+  for (const r of withId) { const i = idx.get(localDay(r[TS])); if (i != null) pd[i].add(r[PL]); }
+  const css = getComputedStyle(document.documentElement);
+  const c = (v) => css.getPropertyValue(v).trim();
+  barChart($("ch-players"), days, [{ name: "Players", color: c("--s1"), values: pd.map((s) => s.size) }]);
+  barChart($("ch-funnel"), days, [
+    { name: "Started", color: c("--s1"), values: perDay(starts) },
+    { name: "Finished", color: c("--s2"), values: perDay(finishes) },
+    { name: "Shared", color: c("--s3"), values: perDay(shares) },
+  ]);
+  if (D.traffic.length && !state.player) {
+    $("traffic-sec").hidden = false;
+    const from = state.range ? dayList([])[0] : "";
+    const tdays = D.traffic.map((t) => t[0]).filter((d) => d >= from);
+    const tm = new Map(D.traffic.map((t) => [t[0], t]));
+    barChart($("ch-traffic"), tdays, [{ name: "Page views", color: c("--s1"), values: tdays.map((d) => (tm.get(d) || [])[1] || 0) }],
+      (i) => { const t = tm.get(tdays[i]) || []; return ["Unique IPs: " + fmt(t[3] || 0), "Requests: " + fmt(t[2] || 0)]; });
+  } else $("traffic-sec").hidden = true;
+
+  // outcomes
+  const oc = [...groupSum(guesses, (r) => r[RES])].map(([k, n]) => ({ res: k, n }));
+  const ocMax = Math.max(0, ...oc.map((o) => o.n));
+  $("t-outcomes").replaceChildren(makeTable([
+    { k: "res", label: "Outcome", fmt: resTag },
+    { k: "n", label: "Guesses", num: true, fmt: withBar(ocMax) },
+    { k: "n", label: "Share", num: true, fmt: (v) => pct(v, nGuess) },
+  ], oc, { sort: "n" }));
+
+  // d7
+  const d7 = [...groupSum(starts, (r) => r[D7])].map(([k, n]) => ({ d7: k, n }));
+  const d7Max = Math.max(0, ...d7.map((o) => o.n));
+  $("t-d7").replaceChildren(makeTable([
+    { k: "d7", label: "Days in last 7", num: true },
+    { k: "n", label: "Games started", num: true, fmt: withBar(d7Max) },
+  ], d7, { sort: "d7", dir: 1 }));
+
+  // misses
+  const missMap = new Map();
+  for (const r of guesses.filter((r) => r[RES] === "miss" && r[TYPED])) {
+    const key = r[CAT] + "\u0000" + r[TYPED].trim().toLowerCase();
+    const m = missMap.get(key) || { cat: catName(r[CAT]), typed: r[TYPED].trim().toLowerCase(), n: 0, who: new Set() };
+    m.n += r[W]; if (r[PL]) m.who.add(r[PL]); missMap.set(key, m);
+  }
+  $("t-misses").replaceChildren(makeTable([
+    { k: "typed", label: "Typed", cls: "typed" },
+    { k: "cat", label: "Category" },
+    { k: "n", label: "Times", num: true },
+    { k: "players", label: "Players", num: true },
+  ], [...missMap.values()].map((m) => ({ ...m, players: m.who.size })), { sort: "n", limit: 50, scroll: true }));
+
+  // hits by ticker
+  const hitMap = new Map();
+  for (const r of hits) {
+    if (!r[TK]) continue;
+    const h = hitMap.get(r[TK]) || { tk: r[TK], cat: catName(r[CAT]), n: 0 };
+    h.n += r[W]; hitMap.set(r[TK], h);
+  }
+  $("t-hits").replaceChildren(makeTable([
+    { k: "tk", label: "Ticker", cls: "mono" },
+    { k: "cat", label: "Category" },
+    { k: "n", label: "Scored", num: true },
+  ], [...hitMap.values()], { sort: "n", limit: 50, scroll: true }));
+
+  // categories
+  const catMap = new Map();
+  const cat = (id) => { if (!catMap.has(id)) catMap.set(id, { id, name: catName(id), rounds: 0, names: 0, zero: 0, g: 0, guesses: 0, hits: 0 }); return catMap.get(id); };
+  for (const r of rounds) { const x = cat(r[CAT]); x.rounds += r[W]; x.names += r[N] * r[W]; x.g += r[G] * r[W]; if (!r[N]) x.zero += r[W]; }
+  for (const r of guesses) { const x = cat(r[CAT]); x.guesses += r[W]; if (r[RES] === "hit" || r[RES] === "confirm") x.hits += r[W]; }
+  $("t-cats").replaceChildren(makeTable([
+    { k: "name", label: "Category" },
+    { k: "rounds", label: "Rounds", num: true },
+    { k: "avgNames", label: "Avg names", num: true, fmt: (v) => v.toFixed(1) },
+    { k: "zeroRate", label: "No names", num: true, fmt: (v) => Math.round(v * 100) + "%" },
+    { k: "avgG", label: "Avg result", num: true, fmt: money },
+    { k: "guesses", label: "Guesses", num: true },
+    { k: "hitRate", label: "Scored", num: true, fmt: (v, r) => r.guesses ? Math.round(v * 100) + "%" : "–" },
+  ], [...catMap.values()].filter((x) => x.id).map((x) => ({ ...x,
+    avgNames: x.rounds ? x.names / x.rounds : 0, zeroRate: x.rounds ? x.zero / x.rounds : 0,
+    avgG: x.rounds ? x.g / x.rounds : 0, hitRate: x.guesses ? x.hits / x.guesses : 0 })), { sort: "rounds", scroll: true }));
+
+  // players (always across the date range, ignoring the player filter, so you can switch)
+  const rangeRows = state.player ? (() => { const p = state.player; state.player = null; const r = filtered(); state.player = p; return r; })() : rows;
+  const pm = new Map();
+  for (const r of rangeRows) {
+    if (!r[PL]) continue;
+    const p = pm.get(r[PL]) || { id: r[PL], first: r[TS], last: r[TS], days: new Set(), games: 0, fin: 0, shares: 0, guesses: 0, hits: 0, best: null };
+    p.first = Math.min(p.first, r[TS]); p.last = Math.max(p.last, r[TS]); p.days.add(localDay(r[TS]));
+    if (r[EV] === "start") p.games += r[W];
+    if (r[EV] === "finish") { p.fin += r[W]; p.best = p.best == null ? r[BANK] : Math.max(p.best, r[BANK]); }
+    if (r[EV] === "share") p.shares += r[W];
+    if (r[EV] === "guess") { p.guesses += r[W]; if (r[RES] === "hit" || r[RES] === "confirm") p.hits += r[W]; }
+    pm.set(r[PL], p);
+  }
+  const when = (ts) => new Date(ts * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  $("t-players").replaceChildren(makeTable([
+    { k: "id", label: "Player", cls: "mono", fmt: (v) => (v === state.player ? "▸ " : "") + v },
+    { k: "first", label: "First seen", fmt: when },
+    { k: "last", label: "Last seen", fmt: when },
+    { k: "ndays", label: "Days", num: true },
+    { k: "games", label: "Games", num: true },
+    { k: "fin", label: "Finished", num: true },
+    { k: "shares", label: "Shares", num: true },
+    { k: "guesses", label: "Guesses", num: true },
+    { k: "hitRate", label: "Scored", num: true, fmt: (v, r) => r.guesses ? Math.round(v * 100) + "%" : "–" },
+    { k: "best", label: "Best bank", num: true, fmt: (v) => v == null ? "–" : money(v) },
+  ], [...pm.values()].map((p) => ({ ...p, ndays: p.days.size, hitRate: p.guesses ? p.hits / p.guesses : 0 })),
+  { sort: "last", scroll: true, onRow: (p) => setPlayer(p.id === state.player ? null : p.id) }));
+
+  // guess log
+  $("t-guesses").replaceChildren(makeTable([
+    { k: "ts", label: "When", fmt: when },
+    { k: "pl", label: "Player", cls: "mono", fmt: shortId },
+    { k: "cat", label: "Category" },
+    { k: "r", label: "Rd", num: true },
+    { k: "typed", label: "Typed", cls: "typed", fmt: (v, row) => v || (row.res === "confirm" ? "(confirmed)" : "") },
+    { k: "res", label: "Outcome", fmt: resTag },
+    { k: "tk", label: "Ticker", cls: "mono" },
+    { k: "secs", label: "Sec", num: true },
+  ], guesses.map((r) => ({ ts: r[TS], pl: r[PL], cat: catName(r[CAT]), r: r[R], typed: r[TYPED], res: r[RES], tk: r[TK], secs: r[SECS] })),
+  { sort: "ts", limit: 500, scroll: true, onRow: (g) => g.pl && setPlayer(g.pl) }));
+}
+
+function setPlayer(id) {
+  state.player = id;
+  const chip = $("player-chip");
+  chip.hidden = !id; chip.textContent = id ? "Player " + shortId(id) + "  ✕" : "";
+  render();
+  if (id) scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+$("player-chip").addEventListener("click", () => setPlayer(null));
+document.querySelectorAll("[data-range]").forEach((b) => b.addEventListener("click", () => {
+  state.range = +b.dataset.range;
+  document.querySelectorAll("[data-range]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  render();
+}));
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+render();
+</script>
+</body>
+</html>

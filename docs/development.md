@@ -133,6 +133,21 @@ The Vault plays the 5 most recent full calendar years one at a time, or all 5 to
 
 On the public site, and in an artifact until 20 real scores exist for a day's set, period and stake, players are compared with 2,000 simulated players who name 1 to 4 mostly famous companies per round, and the page says so. The end screen leads with "Beat X% of … today" ("… on this set" in the Vault), and the share text says "Beat X% of players" (or "simulated players"). The simulated crowd plays the run's 5 categories; daily it is seeded by date and period, so a replay gets the same percentage, and in the Vault by the run's seed. When it runs as a Claude artifact, each player's best score is saved through the artifact database (`scores/<user id>`, field `best_<date>_<period>_s<stake>`), and the comparison switches to real players at 20. Only the artifact build mentions real players; the public site always says the comparison is with simulated players. On claude.ai only people with edit access can save scores, so a public launch needs its own small backend for scores.
 
+## Usage dashboard
+
+`make dashboard` pulls the last 90 days of game events (Analytics Engine
+dataset `stockpile_events`, see worker/README.md) and daily site traffic from
+Cloudflare, writes `reports/analytics/dashboard.html` and opens it. It shows
+players per day, games, finishes and shares, returning players, guess
+outcomes, top misses (alias candidates), categories, a players table and the
+full guess log; click a player to filter the page to them.
+
+It needs `CF_ACCOUNT_ID` and `CF_API_TOKEN` (Account Analytics: Read; Zone
+Analytics: Read adds traffic) in the environment or in
+`~/.config/stockpile/cf.env`. The output holds player IDs and typed guesses,
+so `reports/analytics/` is git-ignored: keep it on your machine and don't
+publish it. Options: `make dashboard ARGS="--days 30 --no-open"`.
+
 ## Known limits
 
 - Companies come from a hand-picked list of current US listings. Delisted names (Skechers, Foot Locker, Walgreens) aren't in it.
