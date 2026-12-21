@@ -45,8 +45,10 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Move the periods forward
-        run: python3 scripts/roll_periods.py
+      - name: Move the periods forward and extend the daily schedule
+        run: |
+          python3 scripts/roll_periods.py
+          python3 scripts/schedule.py extend
 
       - name: Download prices
         # Stops here if Yahoo refuses many tickers (rate limit or a changed endpoint)
@@ -116,7 +118,7 @@ jobs:
           VALIDATE: ${{ steps.validate.outcome }}
           PLAY: ${{ steps.play.outcome }}
         run: |
-          if git diff --quiet -- config/periods.json data/prompts.json; then
+          if git diff --quiet -- config/periods.json config/schedule.json data/prompts.json; then
             echo "Nothing changed; no PR."
             exit 0
           fi
@@ -125,7 +127,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
-          git add config/periods.json data/prompts.json data/prices.lock.json
+          git add config/periods.json config/schedule.json data/prompts.json data/prices.lock.json
           git commit -m "Monthly price refresh: prices through ${through}"
           git push origin "$branch"
           verdict() { [ "$1" = success ] && echo PASS || echo FAIL; }

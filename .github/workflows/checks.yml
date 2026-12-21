@@ -1,12 +1,14 @@
 # Automatic checks on every PR and every push to main. No secrets or AI agents:
 #   1. shrink guard: the answer key didn't lose 5%+ of its answers against the base
 #      (add the `allow-shrink` label to a PR that removes categories on purpose)
-#   2. category validator, config checks only (data/raw/ prices aren't in git)
-#   3. the answer key: data/prompts.json is what build_data.py makes from the pinned
+#   2. daily schedule: no day already in the base branch's config/schedule.json changed,
+#      at least 30 days are left, and scheduled days name existing categories
+#   3. category validator, config checks only (data/raw/ prices aren't in git)
+#   4. the answer key: data/prompts.json is what build_data.py makes from the pinned
 #      price snapshot (data/prices.lock.json), plus the full validator on those prices.
 #      Needs the PRICES_TOKEN secret (read access to the private prices repo); without
 #      it, or before the first snapshot is pinned, the step says so and is skipped.
-#   4. builds dist/ from src/ and data/prompts.json (dist/ isn't in git) and plays it
+#   5. builds dist/ from src/ and data/prompts.json (dist/ isn't in git) and plays it
 #      headless with tests/play.cjs
 # Make the "checks" job a required status check on main (Settings > Branches).
 # Note: PRs opened by the monthly refresh use GITHUB_TOKEN, which doesn't start
@@ -54,6 +56,17 @@ jobs:
           fi
           git show "$BASE:data/prompts.json" > /tmp/base-prompts.json
           python3 scripts/build_data.py --check /tmp/base-prompts.json data/prompts.json
+
+      - name: Daily schedule
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$BASE" ] && git cat-file -e "$BASE:config/schedule.json" 2>/dev/null; then
+            git show "$BASE:config/schedule.json" > /tmp/base-schedule.json
+            python3 scripts/schedule.py check --base /tmp/base-schedule.json
+          else
+            python3 scripts/schedule.py check
+          fi
 
       - name: Validate categories (config only)
         run: python3 scripts/validate_categories.py --no-prices

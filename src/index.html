@@ -288,26 +288,17 @@ let GEN=null;const gen=()=>GEN||(GEN=(()=>{const m=new Map();RAW.forEach(p=>p.it
 // Daily set: everyone gets the same ROUNDS categories on the same local calendar date.
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
-// Rotation: walk forward one day at a time from EPOCH. A category played in the previous GAP days
-// can't come back; the rest are drawn without replacement, weighted by how long they've been idle,
-// so nothing waits forever. Stateless, so every player computes the same schedule.
-// If the pool is too small to honour GAP, the least recently played fill the gap.
-// From RULES2 on, the gap is GAP2 days and a day takes at most one category per `group`
-// ("hard" niche categories, "food" categories that share answers). Days before RULES2 keep the
-// original schedule (GAP days, no groups), so dates already played don't change.
-const EPOCH='2026-12-01',GAP=7,RULES2='2026-12-18',GAP2=14;
+// The schedule is written ahead by scripts/schedule.py (config/schedule.json) and ships as
+// DATA.schedule ({date: [category ids]}), so adding a category never changes a day already
+// scheduled. It is kept at least 30 days ahead; a date past its end (or a category id that is
+// gone) falls back to a draw seeded by the date, at most one category per `group`.
 const dayNum=s=>{const [y,m,d]=s.split('-').map(Number);return Math.round(Date.UTC(y,m-1,d)/864e5)};
-const dayStr=n=>new Date(n*864e5).toISOString().slice(0,10);
-function dailySet(day){const ids=RAW.map((p,k)=>[p.id||String(k),k]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0).map(x=>x[1]);
-  const n=Math.min(ROUNDS,ids.length),t=dayNum(day),r2=dayNum(RULES2),last=new Map();let set=[];
-  for(let d=Math.min(dayNum(EPOCH),t);d<=t;d++){const gap=d<r2?GAP:GAP2,cap=8*gap,grp=k=>d<r2?'':RAW[k].group||'';
-    // Seed keeps the game's old name on purpose: changing it would reshuffle every day's categories.
-    const g=rng(hash('hindsight-rush|'+dayStr(d))),idle=k=>last.has(k)?d-last.get(k):cap;
-    let pool=ids.filter(k=>idle(k)>gap);set=[];
-    while(set.length<n&&pool.length){const w=pool.map(k=>Math.min(idle(k),cap)),tot=w.reduce((a,v)=>a+v,0);
-      let r=g()*tot,j=0;while(j<pool.length-1&&(r-=w[j])>=0)j++;const k=pool[j],gk=grp(k);set.push(k);pool=pool.filter(x=>x!==k&&!(gk&&grp(x)===gk))}
-    if(set.length<n)set.push(...ids.filter(k=>!set.includes(k)).sort((a,b)=>idle(b)-idle(a)).slice(0,n-set.length));
-    set.forEach(k=>last.set(k,d))}
+const SCHED=DATA.schedule||{};
+function dailySet(day){const at=new Map(RAW.map((p,k)=>[p.id||String(k),k])),n=Math.min(ROUNDS,RAW.length),grp=k=>RAW[k].group||'';
+  const set=(SCHED[day]||[]).map(id=>at.get(id)).filter(k=>k!==undefined).slice(0,n);
+  if(set.length<n){const g=rng(hash('hindsight-rush|'+day));let pool=RAW.map((_,k)=>k).filter(k=>!set.includes(k)&&!(grp(k)&&set.some(x=>grp(x)===grp(k))));
+    while(set.length<n&&pool.length){const k=pool[Math.floor(g()*pool.length)],gk=grp(k);set.push(k);pool=pool.filter(x=>x!==k&&!(gk&&grp(x)===gk))}
+    if(set.length<n)set.push(...RAW.map((_,k)=>k).filter(k=>!set.includes(k)).slice(0,n-set.length))}
   return set}
 // Vault set: ROUNDS categories drawn at random (from seed) among those with at least VMIN answers
 // priced in period k, at most one per `group`. If that leaves too few, any category fills the rest.

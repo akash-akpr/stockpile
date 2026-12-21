@@ -1,4 +1,4 @@
-.PHONY: all prices prices-pull snapshot data page dev clean-worktrees
+.PHONY: all prices prices-pull snapshot data page schedule dev clean-worktrees
 all: data page
 prices: ; python3 scripts/fetch_prices.py
 # The pinned prices (data/prices.lock.json) into data/raw/, from the private prices repo.
@@ -6,6 +6,8 @@ prices-pull: ; python3 scripts/prices_snapshot.py pull
 # Pack data/raw/, upload it and repoint data/prices.lock.json (commit that file).
 snapshot: ; python3 scripts/prices_snapshot.py pack && python3 scripts/prices_snapshot.py push
 data: ; python3 scripts/build_data.py
+# Append days to config/schedule.json (90 past today); days already there never change.
+schedule: ; python3 scripts/schedule.py extend
 page: ; python3 scripts/build_page.py
 # Rebuild the page, serve dist/ on this machine only and open the dev build. Ctrl-C stops it.
 PORT ?= 8765

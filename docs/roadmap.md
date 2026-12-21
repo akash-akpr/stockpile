@@ -42,7 +42,7 @@ All five "Now" items from the 2026-12-17 review, in one PR.
 
 ## Next: fair days and fair scoring
 
-### Freeze the daily schedule *(Next)*
+### Freeze the daily schedule *(In review)*
 
 - **Why:** the daily set is computed from the category pool, so adding a
   category reshuffles every day, including today. In the review's test,
@@ -56,6 +56,112 @@ All five "Now" items from the 2026-12-17 review, in one PR.
 - **Effort:** medium. **Who:** builder, market-data.
 - **Measure:** adding a category leaves today and all already-scheduled
   days unchanged (a test checks this).
+- **Built:** `scripts/schedule.py` writes `config/schedule.json` 90 days
+  ahead with the page's exact old rotation (all 110 days from 2026-12-01
+  match what players saw). The page and `tests/play.cjs` read it from the
+  data. `schedule.py check` in CI fails if a scheduled day changes, under
+  30 days are left, or a future day names a removed category (`repair`
+  swaps those). The monthly refresh extends it.
+- **Related:** "Keep the answer key out of the page" (the frozen schedule
+  is also what lets a server hand out one day at a time).
+
+### Keep the answer key out of the page *(Next; needs the user's decision before stage 2)*
+
+- **Why:** `build_page.py` inlines all of `data/prompts.json` into the
+  page: every one of the 108 categories, every accepted company with its
+  ticker, aliases, and return and leverage per period. The daily set is
+  computed in the browser from the date. So "View page source" shows
+  today's categories, the best companies in each, and every future day's
+  set too. Anyone can type only the winners.
+- **Evidence:** user reaction on hearing it, 2026-12-18 ("holy moly that's
+  bad"). Confirmed in the build: the whole key ships at 1.3 MB of data
+  (322 KB compressed). The share link `/r/<mode>/<period>/<day>/<total>/<beat>/<rounds>`
+  is also forgeable by design: the Worker draws a card from whatever
+  numbers are in the URL, so a "Beat 99%" card needs no cheating at all,
+  only a typed URL. Hiding the answers would not fix that.
+- **Severity (honest read):** real, but not urgent today.
+  - Today nothing is at stake. There is no leaderboard, no account and no
+    prize, and "Beat X%" compares against 2,000 simulated players. A cheater
+    fools only themselves, and a faked score in a group chat is a joke, not
+    a harm.
+  - What does hurt now is the spoiler: curious players can read ahead and
+    ruin the daily for themselves or friends. That is a small fun cost, and
+    the people who go looking are few.
+  - It becomes serious the day a real ranking, a streak board or a prize
+    exists. Then it blocks launch. So it gates "Real rankings with a small
+    score service" and should be settled before any competitive promotion,
+    not before everything else.
+  - Browser-held answers can never be fully hidden in a one-file game. The
+    game must show you the answer after you guess, so the honest goal is
+    "you can't see answers you haven't earned and can't browse other days",
+    not "unreadable".
+- **Scope (levels of fix; pick one, they build on each other):**
+  - **(a) Obfuscate the inlined data.** Encode or compress the key in the
+    page. Cheap (small) and keeps the one-file rule. Stops only someone
+    reading page source; anyone with dev tools reads the decoded object in
+    seconds. **Recommendation: skip it.** It looks like a fix and isn't, and
+    it makes the build and tester harder to read.
+  - **(b) Worker serves only today's answers.** The page carries category
+    names and the matching names for lookup only if needed, and fetches the
+    day's key from our own Worker (same origin, `/api/day/<date>`) at start.
+    The Worker refuses other days (future days never leave the server) and
+    Vault rounds fetch one category-and-period at a time. Stops look-ahead
+    and browsing the whole pool. Today's answers still reach the browser, so
+    a player who opens dev tools can read them. That is fine while nothing is
+    at stake. Medium effort. The daily files can be written by the daily
+    pipeline into R2 (one object per day) so the Worker only reads and
+    serves; no new compute. Needs the frozen schedule, because the server
+    has to know what "today" is, not the browser's clock.
+  - **(c) Worker checks every guess and scores it.** The browser sends the
+    guess (category id, text); the Worker matches it and returns the
+    result (company, return, payout) and never ships a key. Real protection,
+    and what a real leaderboard needs anyway (it can also reject a
+    replayed day and sign the final score, which makes shared "Beat X%"
+    verifiable). Cost: a network round trip per guess (30 seconds a round
+    with typing means latency matters; show the result optimistically or
+    keep it under about 150 ms), a failure mode (offline or Worker down
+    means no play), and the end of the single-file offline game. Large
+    effort. Matching code moves from the page to the Worker, which makes the
+    "split the game file into modules" item a prerequisite in practice.
+- **Recommended path:** do (b) as part of the hosted price store work, since
+  that pipeline already writes a daily artifact and the Worker already runs
+  on our domain. Do (c) only if and when real rankings are wanted, and fold
+  it into "Real rankings with a small score service". Until then, keep the
+  public copy honest (no "verified" or "leaderboard" words, no prizes) and
+  treat "Beat X%" as for fun.
+- **Open decisions (user):**
+  1. Is (b) worth the exception to the one-file rule? The page would make
+     one same-origin request to our own Worker at start (still no third
+     party, but CLAUDE.md allows only `/api/event` today, so the rule needs
+     a second exception). If not, accept the spoiler risk and keep (a) off.
+  2. Offline and failure behaviour: if the Worker is down, show "can't load
+     today's puzzle, try again" (simple) or fall back to a bundled copy of
+     yesterday's set (keeps playing but ships an old key, a leak by design)?
+  3. Do we intend a real leaderboard at all in the next six months? If
+     yes, plan (c) now and skip (b) as a stepping stone; if no, (b) is the
+     right stopping point.
+  4. Should future days stay secret (a "come back tomorrow" feature) or is
+     a public schedule fine? Secret needs (b) at minimum.
+  5. Faked share links: accept (it is just a link), or have the Worker sign
+     a result (needs (c)) and show an unsigned card as "unverified"?
+- **Effort:** small for (a) (not recommended), medium for (b), large for
+  (c). **Who:** builder (page loader, Worker endpoints, key-file build),
+  market-data (the pipeline writes one key file per day), game-balance
+  (re-run the spread check against what the page now fetches), reviewer
+  (what the page and Worker expose; CLAUDE.md rule change).
+- **Measure:** (b) tester loads the page and finds no future day's answers
+  and no other category's answers in the HTML, the network log or `DATA`;
+  a request for tomorrow's key returns an error; the play test still passes
+  with the Worker running locally or stubbed; load time stays within 200 ms
+  of today on a throttled connection; the share of sessions that fail to
+  load the key (a `load_error` event) stays under 0.5%. (c) a random-picks
+  bot cannot read answers from the page or network before guessing, and a
+  submitted total that does not match recomputed picks is rejected.
+- **Related:** "Hosted price store and a daily, automated data pipeline",
+  "Freeze the daily schedule", "Honest 'Beat X%' comparison" (decide the
+  crowd first; real players need (c)), "Real rankings with a small score
+  service", "Share link with a chat preview" (forgeable by design), and
+  "Split the game file into modules".
 
 ### Name matching: exact match first, then "Did you mean…?" *(In review, PR #27)*
 
@@ -86,6 +192,8 @@ All five "Now" items from the 2026-12-17 review, in one PR.
   (pick an option), builder.
 - **Measure:** a random-valid-picks player lands near the middle of the
   crowd, not the top.
+- **Related:** "Keep the answer key out of the page" (answers readable in
+  the page make a top score trivial, which is the extreme case of this).
 
 ### Score stocks that stop trading mid-period correctly
 
@@ -128,7 +236,9 @@ All five "Now" items from the 2026-12-17 review, in one PR.
      in, for the January Vault roll.
   3. **Page stays one self-contained HTML file**, rebuilt daily. Serving
      `prompts.json` separately from our own domain is an option only if the
-     page grows a lot, because it breaks the one-file rule.
+     page grows a lot, because it breaks the one-file rule. (If the user
+     picks level (b) in "Keep the answer key out of the page", this step
+     changes: the pipeline also writes one answer-key object per day to R2.)
 - **Open decisions (user):**
   - **Publishing policy.** Auto-publishing conflicts with CLAUDE.md ("never
     push to main directly", "ask before republishing"). It needs an
@@ -158,8 +268,9 @@ All five "Now" items from the 2026-12-17 review, in one PR.
   nothing; game-balance reruns the spread check on a few daily snapshots.
 - **Related:** "Stop committing dist/; build it in CI from a price
   snapshot" (PR #35 builds the snapshot part, stored as a private GitHub
-  release: a third option next to R2 and the Actions cache), the monthly refresh, and "Usage
-  analytics" (same Cloudflare account and Worker).
+  release for now; to move to R2), the monthly refresh, "Usage
+  analytics" (same Cloudflare account and Worker), and "Keep the answer key
+  out of the page" (same R2 and Worker).
 
 ## Then: structure, before more features
 
@@ -178,6 +289,8 @@ All five "Now" items from the 2026-12-17 review, in one PR.
 - **Effort:** large. **Who:** builder, tester.
 - **Measure:** unit tests run in CI, the play test still passes, and the
   page still rebuilds byte for byte apart from the planned changes.
+- **Related:** level (c) of "Keep the answer key out of the page" moves
+  matching into the Worker, which is much easier from separate modules.
 
 ### Stop committing dist/; build it in CI from a price snapshot *(In review, PR #35)*
 
@@ -235,6 +348,9 @@ All five "Now" items from the 2026-12-17 review, in one PR.
   shared links bring new players (Cloudflare traffic on `/r/`).
 - **Later:** show the sharer's score to the friend who opens the link
   ("Beat $14,820"), which turns a share into a challenge.
+- **Note:** the link carries plain numbers, so anyone can type a card with
+  any score. Fine for fun; see "Keep the answer key out of the page" for
+  signing results if that ever matters.
 
 ### Usage analytics: page views and anonymous game events *(In review)*
 
@@ -308,14 +424,14 @@ All five "Now" items from the 2026-12-17 review, in one PR.
   a network call, so it is an exception to the one-file rule and needs the
   user's decision.
 - **Effort:** large.
+- **Depends on:** level (c) of "Keep the answer key out of the page". With
+  answers in the page, a real ranking is meaningless, so do not launch one
+  (or any prize or streak board) before that.
 
-### Load answers by day
+### Load answers by day *(Moved)*
 
-- **Why:** the page carries every category's answers (859 KB, 322 KB
-  compressed). That's fine now, but with a competitive leaderboard anyone
-  can read every answer from the page.
-- **Scope:** ship only the current day's answers. Pairs with the score
-  service.
+- Folded into "Keep the answer key out of the page" under Next (level (b)),
+  which adds the evidence and the other fix levels.
 
 ### License and data terms
 
@@ -342,6 +458,9 @@ All five "Now" items from the 2026-12-17 review, in one PR.
   agents. The agent setup already has more process than the code has
   automated checks. Once CI runs on every PR, look at slimming the merge
   gates.
+- Obfuscating the inlined answer data (level (a) in "Keep the answer key
+  out of the page"). It deters nobody who opens dev tools and adds build
+  complexity.
 
 ## Done
 

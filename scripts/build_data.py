@@ -18,7 +18,8 @@ any period is dropped.
 
 Output:
   {"periods": [...], "prompts": [{"id", "q", "icon", "rule", "no_stock", "items", "letter"?}],
-   "paths": {ticker: {period_id: [lo, hi, shape]}}}
+   "paths": {ticker: {period_id: [lo, hi, shape]}},
+   "schedule": {date: [category id, ...]}}   (config/schedule.json, see scripts/schedule.py)
   item = [ticker, name, aliases, {period_id: [return, leverage]}, stretch (0/1), first trading day,
           relisted (0/1)]
   relisted marks a ticker whose price history starts after the company was
@@ -214,7 +215,10 @@ def main():
         out.append({"id": cat["id"], "q": cat["title"], "icon": cat["icon"], "rule": cat.get("rule", ""),
                     "no_stock": no_stock(cat), "items": items, **({"letter": cat["letter"].upper()} if cat.get("letter") else {}),
                     **({"group": cat["group"]} if cat.get("group") else {})})
-    data = {"periods": periods, "prompts": out, "paths": {t: paths[t] for t in sorted(paths) if out_stats[t]}}
+    sched = json.loads((ROOT / "config/schedule.json").read_text())["days"] if (ROOT / "config/schedule.json").exists() else {}
+    ids = {c["id"] for c in out}
+    data = {"periods": periods, "prompts": out, "paths": {t: paths[t] for t in sorted(paths) if out_stats[t]},
+            "schedule": {d: [k for k in sched[d] if k in ids] for d in sorted(sched)}}
     probs = shrink(committed(), data)
     if probs and "--allow-shrink" not in sys.argv:
         for line in probs:

@@ -25,25 +25,10 @@ const strip=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
 const lev=(a,b)=>{const d=Array.from({length:b.length+1},(_,j)=>j);for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return d[b.length]};
 // A name from another round that the matcher could fairly take for one of this round's (a typo or prefix away), so not a cross-round leak.
 const near=(o,items)=>{const x=strip(o);return items.some(it=>[it.n,...it.a].map(strip).some(k=>k.startsWith(x)||x.startsWith(k)||(x.length>=5&&lev(x,k)<=2)))};
-// Today's daily set (category indexes into RAW, in play order), mirroring dailySet() in src/index.html:
-// walk days from EPOCH, skip categories played in the previous GAP days, draw weighted by idle days.
+// Today's daily set (category indexes into RAW, in play order), read straight from the frozen
+// schedule the page ships (DATA.schedule, written by scripts/schedule.py), not a copy of its logic.
 const daySet=dayArg=>{const d=new Date(),day=dayArg||d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
- const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0};
- const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
- // From RULES2 on: GAP2-day gap and at most one category per `group` a day.
- const EPOCH='2026-12-01',GAP=7,RULES2='2026-12-18',GAP2=14;
- const num=s=>{const [y,m,dd]=s.split('-').map(Number);return Math.round(Date.UTC(y,m-1,dd)/864e5)};
- const str=n=>new Date(n*864e5).toISOString().slice(0,10);
- const ids=RAW.map((p,k)=>[p.id||String(k),k]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0).map(x=>x[1]);
- const n=Math.min(5,ids.length),t=num(day),r2=num(RULES2),last=new Map();let set=[];
- for(let x=Math.min(num(EPOCH),t);x<=t;x++){const gap=x<r2?GAP:GAP2,cap=8*gap,grp=k=>x<r2?'':RAW[k].group||'';
-  const g=rng(hash('hindsight-rush|'+str(x))),idle=k=>last.has(k)?x-last.get(k):cap;
-  let pool=ids.filter(k=>idle(k)>gap);set=[];
-  while(set.length<n&&pool.length){const w=pool.map(k=>Math.min(idle(k),cap)),tot=w.reduce((a,v)=>a+v,0);
-   let r=g()*tot,j=0;while(j<pool.length-1&&(r-=w[j])>=0)j++;const k=pool[j],gk=grp(k);set.push(k);pool=pool.filter(y=>y!==k&&!(gk&&grp(y)===gk))}
-  if(set.length<n)set.push(...ids.filter(k=>!set.includes(k)).sort((a,b)=>idle(b)-idle(a)).slice(0,n-set.length));
-  set.forEach(k=>last.set(k,x))}
- return {day,set}};
+ const at=new Map(RAW.map((p,k)=>[p.id,k]));return {day,set:(DATA.schedule[day]||[]).map(id=>at.get(id))}};
 // A Vault run's categories, mirroring vaultSet() in src/index.html: 5 drawn at random from seed among
 // categories with 8+ answers priced in period k, at most one per `group`.
 const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
@@ -77,18 +62,21 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
  const {day,set}=await page.evaluate(`(${daySet})()`);
  ok(`intro shows today's date ${day}`,(await page.textContent('#stage')).includes(`Today's set · ${day}`));
  // Rotation over the next 120 days: page matches the mirror, 5 distinct categories a day,
-// and (when the pool has room) no category again within 7 days.
+// and (when the pool has room) no category again within 7 days. Over every scheduled day from today.
  const rot=await page.evaluate(`(()=>{const ds=${daySet};const out=[];const t0=Date.UTC(...'${day}'.split('-').map((v,i)=>i==1?v-1:+v));
-  for(let i=0;i<120;i++){const d=new Date(t0+i*864e5).toISOString().slice(0,10);out.push([d,dailySet(d),ds(d).set])}return [out,RAW.length]})()`);
+  for(let i=0;i<400;i++){const d=new Date(t0+i*864e5).toISOString().slice(0,10);if(!DATA.schedule[d])break;out.push([d,dailySet(d),ds(d).set])}return [out,RAW.length]})()`);
  const [days,poolN]=rot;
- ok('rotation: page dailySet matches test mirror for 120 days',days.every(([,a,b])=>a.join()===b.join()),days.find(([,a,b])=>a.join()!==b.join())?.[0]||'');
+ ok(`schedule: at least 30 days ahead (${days.length} from today)`,days.length>=30);
+ ok('rotation: page dailySet follows the schedule on every scheduled day',days.every(([,a,b])=>a.join()===b.join()),days.find(([,a,b])=>a.join()!==b.join())?.[0]||'');
+ {const fb=await page.evaluate(()=>{const s=dailySet('2099-01-01'),g=s.map(k=>RAW[k].group||'').filter(Boolean);return [s.length,new Set(s).size,g.length===new Set(g).size,dailySet('2099-01-01').join()===s.join()]});
+  ok('schedule: a day past its end still gets 5 distinct categories, one per group, the same each time',fb[0]===5&&fb[1]===5&&fb[2]&&fb[3],JSON.stringify(fb))}
  ok('rotation: 5 distinct categories every day',days.every(([,a])=>new Set(a).size===Math.min(5,poolN)));
  const grp=await page.evaluate(()=>RAW.map(p=>p.group||''));
  const gbad=days.filter(([d,a])=>d>='2026-12-18'&&a.some((k,i)=>grp[k]&&a.findIndex(x=>grp[x]===grp[k])!==i)).map(([d])=>d);
  ok('rotation: at most one category per group a day (from 2026-12-18)',!gbad.length,gbad.slice(0,5).join(', '));
  if(poolN>=40){const bad=[];days.forEach(([d,a],i)=>{for(let j=Math.max(0,i-7);j<i;j++)a.forEach(k=>{if(days[j][1].includes(k))bad.push(d+' '+RAW[k].id)})});
   ok('rotation: no category repeats within 7 days',!bad.length,bad.slice(0,5).join(', '));
-  const seen=new Set(days.flatMap(x=>x[1]));ok(`rotation: every category plays within 120 days (${seen.size}/${poolN})`,seen.size===poolN)}
+  const seen=new Set(days.flatMap(x=>x[1]));ok(`rotation: every category plays in the scheduled days (${seen.size}/${poolN})`,seen.size===poolN)}
  ok('intro: Daily and Vault mode radios, Daily picked, no period picker',await page.locator('#modes button[role=radio]').count()===2&&await page.getAttribute('#modes button[data-k=daily]','aria-checked')==='true'&&await page.locator('#pers').count()===0);
  // Vault draws: 5 distinct categories, at most one per group, each with 8+ answers in the period; seeds differ.
  {const v=await page.evaluate(`(()=>{const vm=${vaultMirror};const out=[];for(const p of DATA.periods.filter(p=>p.mode==='vault'))for(let s=1;s<=60;s++)out.push([p.id,vm(p.id,s*2654435761>>>0)]);return out})()`);
