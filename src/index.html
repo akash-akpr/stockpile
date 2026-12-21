@@ -53,7 +53,7 @@ button.p{background:var(--fg);color:var(--bg);box-shadow:none;width:100%}
 h2.q{font-size:clamp(32px,min(13vw,calc(var(--vh)*9)),104px)}
 .clock{height:10px;background:color-mix(in srgb,var(--fg) 22%,transparent);margin:16px 0 14px}
 .clock i{display:block;height:100%;background:var(--fg);transform-origin:left;transition:transform .1s linear}
-input{width:100%;font:700 24px var(--sans);min-height:62px;border:0;border-radius:0;background:var(--fg);color:var(--bg);padding:0 16px}
+input{width:100%;font:700 clamp(18px,calc(7.8vw - 6px),30px) var(--sans);min-height:76px;border:0;border-radius:0;background:var(--fg);color:var(--bg);padding:0 20px}
 input::placeholder{color:var(--bg);opacity:.72}
 input:focus{outline:none}
 input.bad{animation:shake .25s var(--out)}
@@ -184,6 +184,7 @@ body:has(.sbar) #toast{bottom:calc(104px + env(safe-area-inset-bottom,0px))}
 .qh .secs{font-size:clamp(56px,calc(var(--vh)*30),150px);margin:0}
 .qh h2.q{font-size:clamp(26px,min(7vw,calc(var(--vh)*9)),56px)}
 .rule{font-size:15px;margin-top:6px}.clock{margin:10px 0}
+input{font-size:26px;min-height:60px}
 .board{max-height:none;overflow:visible}
 }
 /* desktop: wider page, two columns per screen (stacked on phones) */
@@ -200,6 +201,7 @@ h2,h2.q{font-size:clamp(72px,7.4vw,200px)}
 .intro .split{align-items:center;min-height:calc(100dvh - 220px)}
 .secs{font-size:clamp(180px,17vw,280px);margin-top:.12em}
 .play .clock{margin-top:0}
+input{font-size:clamp(28px,calc(3.2vw - 4px),40px);min-height:96px;padding:0 24px}
 .chips{max-height:calc(100dvh - 300px);overflow:auto}
 .board{max-height:calc(100dvh - 200px)}
 .rh{font-size:30px}
@@ -328,7 +330,10 @@ function setPeriod(k){PER=k;const lab=PERIODS.find(x=>x[0]===k)[1],pd=DATA.perio
   PROMPTS.forEach(p=>{p.start=pd.start;p.end=pd.end});
   KEYS=PROMPTS.map(p=>[...p.items,...p.gone].map(it=>[...keys(it)]));TICK=PROMPTS.map(p=>[...p.items,...p.gone].map(it=>it[0]));
   NOSTOCK=PROMPTS.map(p=>p.no_stock.map(norm));CROWD=sim()}
-function lev(a,b){if(Math.abs(a.length-b.length)>2)return 9;const d=Array.from({length:b.length+1},(_,j)=>j);for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return d[b.length]}
+// Typos between two names: insertions, deletions, substitutions, and two neighbouring letters swapped ("ceasars"), each one edit.
+function lev(a,b){if(Math.abs(a.length-b.length)>2)return 9;let pp=null,p=Array.from({length:b.length+1},(_,j)=>j);
+  for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++){let v=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));
+    if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])v=Math.min(v,pp[j-2]+1);c[j]=v}pp=p;p=c}return p[b.length]}
 // Every name, alias and ticker in the whole pool and every no-stock brand, each with its owners (tickers; '' for a brand).
 let POOLK=null;const poolKeys=()=>POOLK||(POOLK=(()=>{const m=new Map(),add=(k,t)=>{if(k){if(!m.has(k))m.set(k,new Set());m.get(k).add(t)}};
   RAW.forEach(p=>{p.items.forEach(it=>keys(it).forEach(k=>add(k,it[0])));(p.no_stock||[]).forEach(b=>add(norm(b),''))});return m})());

@@ -5691,7 +5691,8 @@
    "Asus",
    "Acer",
    "Razer",
-   "Roomba"
+   "Roomba",
+   "Whoop"
   ],
   "companies": [
    {
@@ -5745,7 +5746,8 @@
     "aliases": [
      "surface",
      "xbox",
-     "microsoft"
+     "microsoft",
+     "windows"
     ]
    },
    {
@@ -10245,7 +10247,16 @@
    "David Yurman",
    "Pandora",
    "Swarovski",
-   "Montblanc"
+   "Montblanc",
+   "Nordstrom",
+   "Shane Company",
+   "Saks Fifth Avenue",
+   "Neiman Marcus",
+   "Porsche",
+   "Mercedes-Benz",
+   "BMW",
+   "Aston Martin",
+   "McLaren"
   ],
   "companies": [
    {
@@ -10415,6 +10426,22 @@
     "aliases": [
      "stuart weitzman"
     ],
+    "stretch": true
+   },
+   {
+    "ticker": "M",
+    "name": "Bloomingdale's (Macy's)",
+    "aliases": [
+     "bloomingdales",
+     "bloomies",
+     "macys"
+    ],
+    "stretch": true
+   },
+   {
+    "ticker": "TSLA",
+    "name": "Tesla",
+    "aliases": [],
     "stretch": true
    }
   ]
@@ -11863,7 +11890,8 @@
    "Sweetwater",
    "DistroKid",
    "Universal Music",
-   "UMG"
+   "UMG",
+   "HYBE"
   ],
   "companies": [
    {
@@ -14714,7 +14742,9 @@
    "Simmons",
    "Nectar",
    "Pier 1",
-   "At Home"
+   "At Home",
+   "Eight Sleep",
+   "8 Sleep"
   ],
   "companies": [
    {
@@ -14776,7 +14806,9 @@
      "sealy",
      "stearns and foster",
      "mattress firm",
-     "somnigroup"
+     "somnigroup",
+     "sleep train",
+     "sleepys"
     ]
    },
    {
@@ -22922,6 +22954,14 @@
     "aliases": [
      "planters"
     ]
+   },
+   {
+    "ticker": "COST",
+    "name": "Costco gas",
+    "aliases": [
+     "costco"
+    ],
+    "stretch": true
    }
   ]
  },
@@ -23050,7 +23090,12 @@
    {
     "ticker": "CZR",
     "name": "Caesars",
-    "aliases": []
+    "aliases": [
+     "caesar",
+     "caesars palace",
+     "caesars entertainment",
+     "harrahs"
+    ]
    },
    {
     "ticker": "DKNG",
@@ -24872,6 +24917,48 @@
     "aliases": [
      "botox"
     ],
+    "stretch": true
+   },
+   {
+    "ticker": "LLY",
+    "name": "Eli Lilly (insulin, Mounjaro)",
+    "aliases": [
+     "eli lilly",
+     "lilly",
+     "humulin",
+     "mounjaro",
+     "zepbound"
+    ],
+    "stretch": true
+   },
+   {
+    "ticker": "AMGN",
+    "name": "Amgen",
+    "aliases": [],
+    "stretch": true
+   },
+   {
+    "ticker": "MRNA",
+    "name": "Moderna (mRNA)",
+    "aliases": [
+     "moderna"
+    ],
+    "stretch": true
+   },
+   {
+    "ticker": "NVO",
+    "name": "Novo Nordisk (Ozempic)",
+    "aliases": [
+     "novo nordisk",
+     "ozempic",
+     "wegovy"
+    ],
+    "stretch": true
+   },
+   {
+    "ticker": "REGN",
+    "name": "Regeneron",
+    "aliases": [],
     "stretch": true
    }
   ],
