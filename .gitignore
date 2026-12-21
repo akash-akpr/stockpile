@@ -5,3 +5,4 @@ __pycache__/
 dist/
 data/prices-*.tar.gz
 worker/.wrangler/
+reports/analytics/

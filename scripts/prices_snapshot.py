@@ -22,9 +22,10 @@ pull and push use Wrangler (`wrangler r2 object get/put --remote`; the installed
 CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets (a token with R2 read and write
 on the bucket). The bucket has no public access because the files are Yahoo's raw
 prices, which the page never ships (see docs/roadmap.md "License and data terms").
-pack takes only the tickers in config/categories.json (--all for every file). pull
-overwrites the snapshot's files in data/raw/ and leaves other files there alone (it
-lists them); start from an empty data/raw/ for an exact copy, as CI does.
+pack takes only the tickers in config/categories.json and the exchange rates they need
+(--all for every file). pull overwrites the snapshot's files in data/raw/ and leaves
+other files there alone (it lists them); start from an empty data/raw/ for an exact
+copy, as CI does.
 --raw DIR and --lock FILE point at other places (used by the tests of this script).
 """
 import argparse, gzip, hashlib, io, json, os, pathlib, re, shutil, subprocess, sys, tarfile, tempfile
@@ -40,10 +41,16 @@ def raw_files(raw, only=None):
     return sorted(p for p in raw.glob("*.json") if p.is_file() and NAME.match(p.name) and (only is None or p.stem in only))
 
 
-def config_tickers():
-    """Every ticker in config/categories.json (letter categories reuse these)."""
+def config_tickers(raw=None):
+    """Every ticker in config/categories.json (letter categories reuse these), plus, with raw,
+    the exchange-rate files the stocks priced abroad need (scripts/fx.py)."""
     cats = json.loads((ROOT / "config/categories.json").read_text())
-    return {c["ticker"] for cat in cats for c in cat.get("companies", [])}
+    out = {c["ticker"] for cat in cats for c in cat.get("companies", [])}
+    if raw is not None:
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import fx
+        out |= fx.needed(raw, out)
+    return out
 
 
 def pack_bytes(raw, only=None):
@@ -104,7 +111,7 @@ def obj(lock):
 
 
 def cmd_pack(a):
-    only = None if a.all else config_tickers()
+    only = None if a.all else config_tickers(a.raw)
     files = raw_files(a.raw, only)
     if not files:
         sys.exit(f"{a.raw} has no ticker files; run `make prices` or `make prices-pull` first")
@@ -170,7 +177,7 @@ def cmd_status(a):
     lock = read_lock(a.lock)
     if not lock:
         sys.exit(f"no {a.lock}")
-    only = None if a.all else config_tickers()
+    only = None if a.all else config_tickers(a.raw)
     h = sha256(pack_bytes(a.raw, only)) if raw_files(a.raw, only) else ""
     if h == lock["sha256"]:
         print(f"{a.raw} matches {lock['key']}")

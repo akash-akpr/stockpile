@@ -259,7 +259,11 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
   ok(`cross-pool: no exact name from elsewhere scores a different company (${bad.n} guesses)`,bad.out.length===0,bad.out.slice(0,8).join('; '));
   // The review's examples, in rounds where the real company isn't an answer.
   const ex=await p.evaluate(()=>[['food','apple'],['stores','vicks'],['car-brands','lodge']].map(([id,q])=>{const k=RAW.findIndex(c=>c.id===id);return [id,q,k<0?'no category':devMatch(k,q)]}));
-  ok('cross-pool: "apple" isn\'t Applebee\'s, "vicks" isn\'t Dick\'s, "lodge" isn\'t Dodge',ex.every(x=>x[2]===null),JSON.stringify(ex));
+  // "lodge" is a no-stock brand (Kitchen), so it says so in any round; it must never be offered as Dodge.
+  ok('cross-pool: "apple" isn\'t Applebee\'s, "vicks" isn\'t Dick\'s, "lodge" isn\'t Dodge',ex.every(x=>x[2]===null||(x[2].ns&&!x[2].t&&!x[2].ask)),JSON.stringify(ex));
+  // A no-stock brand from another round says it isn't a stock in the game instead of "not on our list".
+  const nb=await p.evaluate(()=>{const k=RAW.findIndex(c=>c.id==='sin-stocks');return [devMatch(k,'cold stone'),devMatch(k,'apple')]});
+  ok('no-stock brand from another round gets the no-stock message',JSON.stringify(nb)==='[{"ns":"Cold Stone"},null]',JSON.stringify(nb));
   await c.close()}
  // Letter rounds ("Starts with C"), played on the first day from today whose set has one, via dev.html?day=.
  {const c=await b.newContext({viewport:{width:1280,height:900}});const p=await c.newPage();await p.clock.install();await p.goto(URL);
@@ -351,7 +355,7 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
   ok(`public page: no company names in the HTML (${names.length} checked)`,html.length>0&&!seen.length,seen.slice(0,5).join(', '));
   const exp=await dev.evaluate(()=>{const own=new Map(),add=(k,t)=>{if(k){if(!own.has(k))own.set(k,new Set());own.get(k).add(t)}};
    RAW.forEach(p=>{p.items.forEach(it=>keys(it).forEach(k=>add(k,it[0])));(p.no_stock||[]).forEach(b=>add(devNorm(b),''))});
-   const h=new Set();for(const [k,ts] of own){h.add(hash(k).toString(36));for(const t of ts)if(t)h.add(hash(k+'|'+t).toString(36))}
+   const h=new Set();for(const [k,ts] of own){h.add(hash(k).toString(36));for(const t of ts)if(t)h.add(hash(k+'|'+t).toString(36));if(ts.size===1&&ts.has(''))h.add(hash(k+'|').toString(36))}
    const m=new Map();RAW.forEach(p=>p.items.forEach(it=>[it[1],...it[2]].forEach(n=>{const w=devNorm(n).split(' ');if(w.length>1&&w[0].length>=4){if(!m.has(w[0]))m.set(w[0],new Set());m.get(w[0]).add(it[0])}})));
    return [[...h].sort().join(' '),[...m].filter(([,v])=>v.size>=3).map(([w])=>w).sort()]});
   ok('public page: name hashes match the full key (build_page.py twin of norm/keys/hash)',exp[0]===pub.pool,`${exp[0].split(' ').length} vs ${pub.pool.split(' ').length}`);

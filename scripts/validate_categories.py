@@ -7,6 +7,7 @@ Run after `make prices`, from the repo root:
 
 FAIL (must fix before merging):
   - no price file, or Yahoo returned no data (wrong or dead ticker)
+  - a stock priced abroad whose exchange-rate file is missing or stale (scripts/fx.py)
   - prices stop more than 10 days before the last period ends (delisted or acquired)
   - a name, alias or ticker that means two companies in one category, or matches a no_stock brand there
   - no stats in any period, so the build would drop it (e.g. history starts after every period)
@@ -26,14 +27,17 @@ from collections import defaultdict
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from build_data import load, period_stats  # same price rules as the build
 from letters import expand  # letter categories are checked as the build fills them
+import fx  # exchange rates for stocks priced abroad
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 STALE_DAYS = 10
 # Brands that share a name with a different listed company or brand elsewhere. Matching only
 # looks at the current round, so these are fine: Prime drink vs Amazon Prime, Pandora jewelry vs
 # Pandora radio, Stanley cups vs Stanley tools, The Atlantic magazine vs Atlantic Records,
-# Madden NFL vs Steve Madden, Tencent vs Tencent Music.
-HOMONYMS = {"prime", "pandora", "stanley", "atlantic", "madden", "tencent", "cirrus", "pilot", "monster", "blackstone", "uno", "horizon", "edwards", "bell"}
+# Madden NFL vs Steve Madden, Tencent vs Tencent Music, Sonic drive-ins vs Sega's Sonic, Rolls-Royce
+# cars (BMW) vs Rolls-Royce engines, Sara Lee bread (Grupo Bimbo) vs Sara Lee frozen desserts.
+HOMONYMS = {"prime", "pandora", "stanley", "atlantic", "madden", "tencent", "cirrus", "pilot", "monster", "blackstone", "uno", "horizon", "edwards", "bell",
+            "sonic", "rolls royce", "sara lee"}
 THIN = 8
 
 
@@ -81,9 +85,17 @@ def main():
             fails.append(f"{t}: prices stop {m['last']} (delisted or acquired?) Yahoo: {m['name']}")
         else:
             d = load(t)
+            if d is None:
+                fails.append(f"{t}: prices can't be loaded (missing exchange rate? run make prices) Yahoo: {m['name']}")
             lst = {co.get("listed", "") for c in cats for co in c["companies"] if co["ticker"] == t}
             if len(lst) == 1 and d and not any(period_stats(d, p["start"], p["end"]) and max(lst) < p["start"] for p in periods):
                 fails.append(f"{t}: no stats in any period, the build drops it (first price {m['first']}) used as {sorted(names[t])}")
+    for r in sorted(fx.needed(ROOT / "data/raw", names)) if prices else []:
+        m = meta(r)
+        if m is None:
+            fails.append(f"{r}: exchange rate missing, needed by stocks priced abroad (run make prices)")
+        elif m["last"] < stale:
+            fails.append(f"{r}: exchange rate stops {m['last']}")
     for t in sorted(names):
         for key in ("relisted", "listed"):
             vals = {co.get(key) or None for c in cats for co in c["companies"] if co["ticker"] == t}

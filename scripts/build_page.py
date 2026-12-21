@@ -34,10 +34,11 @@ def norm(s):
 
 
 def keys(it):
-    """The page's keys(it): normalised name and aliases, plus the lowercased ticker if longer than 1."""
+    """The page's keys(it): normalised name and aliases, plus the ticker lowercased and normalised if longer than 1."""
     k = {norm(it[1]), *map(norm, it[2])}
     if len(it[0]) > 1:
         k.add(it[0].lower())
+        k.add(norm(it[0]))
     return k
 
 
@@ -71,6 +72,8 @@ def shell(data):
             if k:
                 owners.setdefault(k, set()).add("")
     pool = {b36(fnv(k)) for k in owners} | {b36(fnv(k + "|" + t)) for k, ts in owners.items() for t in ts if t}
+    # key| marks a key that is only a no-stock brand ("isn't a stock in the game" from any round).
+    pool |= {b36(fnv(k + "|")) for k, ts in owners.items() if ts == {""}}
     firsts = {}
     for p in data["prompts"]:
         for it in p["items"]:
