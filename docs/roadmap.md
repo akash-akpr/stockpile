@@ -65,7 +65,7 @@ All five "Now" items from the 2026-12-17 review, in one PR.
 - **Related:** "Keep the answer key out of the page" (the frozen schedule
   is also what lets a server hand out one day at a time).
 
-### Keep the answer key out of the page *(Level (b): in review, PRs #39 and #40)*
+### Keep the answer key out of the page *(Level (b): in review, PRs #39 and #41)*
 
 - **Why:** `build_page.py` inlines all of `data/prompts.json` into the
   page: every one of the 108 categories, every accepted company with its
