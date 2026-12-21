@@ -2,7 +2,8 @@
 # main: src/, the answer key data/prompts.json or the page build script (and on demand
 # from the Actions tab). dist/ isn't in git: the deploy job builds it here. Only the player
 # page goes up: dist/dev.html and dist/artifact.html carry every answer, so they stay off the
-# site. The puzzle files the page fetches are published by daily-publish.yml.
+# site. Before it, puzzle files the page needs that R2 lacks go up; daily-publish.yml keeps
+# them fresh.
 # It runs the same checks as every PR first (checks.yml: shrink guard, validator,
 # answer key against the price snapshot, page build, headless play test) and publishes nothing if any fail.
 #
@@ -18,6 +19,8 @@ on:
       - src/**
       - data/prompts.json
       - scripts/build_page.py
+      - scripts/build_keys.py
+      - scripts/publish_keys.py
       - .github/workflows/pages.yml
   workflow_dispatch:
 
@@ -48,9 +51,17 @@ jobs:
           python-version: "3.12"
       - name: Build the page
         run: python3 scripts/build_page.py
-      # The puzzle files the Worker serves (/api/day/, /api/vault/) are published by
-      # daily-publish.yml, never here: it builds them from fresh prices, and this deploy's
-      # committed data can be weeks older.
+      # The puzzle files the Worker serves (/api/day/, /api/vault/) are kept fresh by
+      # daily-publish.yml. Here only files R2 doesn't have yet go up (--only-new), before the
+      # page: a period this page newly names (a January Vault year) then exists when it goes
+      # live, and this deploy's committed data, which can be weeks older, overwrites nothing.
+      - name: Upload puzzle files the page needs that R2 doesn't have yet
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python3 scripts/build_keys.py
+          python3 scripts/publish_keys.py --only-new
       - name: Stage the player page only
         run: |
           mkdir _site

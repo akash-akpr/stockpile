@@ -51,7 +51,7 @@ def check(base, new, schedule, today):
         n = sum(v for (c, p), v in nc.items() if p == k)
         if b and n < b * 0.97:
             fails.append(f"period {k}: {b} priced answers in all before, {n} now (more than 3% fewer)")
-    bad = [f"{c.get('id')} {it[0]} {k}={v[0]!r}" for c in new["prompts"] for it in c["items"] for k, v in it[3].items()
+    bad = [f"{c.get('id') or n} {it[0]} {k}={v[0]!r}" for n, c in enumerate(new["prompts"]) for it in c["items"] for k, v in it[3].items()
            if not (isinstance(v[0], (int, float)) and math.isfinite(v[0]) and v[0] > -1)]
     if bad:
         fails.append(f"{len(bad)} impossible returns, e.g. {'; '.join(bad[:5])}")

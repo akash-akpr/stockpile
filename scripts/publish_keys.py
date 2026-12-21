@@ -10,6 +10,9 @@ Rules:
   - Later days and the Vault files are uploaded when their content changed (MD5 against the
     object's etag), so a run that changes nothing uploads nothing.
   - Nothing is deleted.
+  - --only-new uploads only files R2 doesn't have yet and changes nothing that exists. The
+    deploy (pages.yml) uses it before publishing a page, so a period the page newly names
+    (a January Vault year) is already there, without overwriting the daily run's fresher data.
 
 Needs CLOUDFLARE_API_TOKEN (R2 edit) and CLOUDFLARE_ACCOUNT_ID, as in CI.
   python3 scripts/publish_keys.py [--dry-run] [--now YYYY-MM-DDTHH:MM]   (--now in UTC, for tests)
@@ -56,7 +59,7 @@ def existing(base, token):
 
 
 LEAD = datetime.timedelta(hours=14)  # the earliest time zone, UTC+14 (as in worker/src/puzzle.js latestDay)
-MARGIN = datetime.timedelta(hours=1)
+MARGIN = datetime.timedelta(hours=1)  # an upload must finish within this; don't shrink it to 0
 
 
 def frozen_until(now):
@@ -64,13 +67,15 @@ def frozen_until(now):
     return (now + LEAD + MARGIN).date().isoformat()
 
 
-def plan(files, have, now):
+def plan(files, have, now, only_new=False):
     """[(key, path, why)] to upload. files: {key: path}; have: {key: etag}; now: naive UTC datetime."""
     frozen = frozen_until(now)
     todo = []
     for key, path in sorted(files.items()):
         if key not in have:
             todo.append((key, path, "new"))
+            continue
+        if only_new:
             continue
         if key.startswith("keys/days/") and key[len("keys/days/"):][:10] <= frozen:
             continue  # started (or about to): never changed once it's up
@@ -82,6 +87,7 @@ def plan(files, have, now):
 def main():
     ap = argparse.ArgumentParser(description="Upload dist/keys/ to R2")
     ap.add_argument("--dry-run", action="store_true", help="list what would upload, change nothing")
+    ap.add_argument("--only-new", action="store_true", help="upload only files not in R2 yet; change nothing that exists")
     ap.add_argument("--now", type=datetime.datetime.fromisoformat,
                     default=datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None, microsecond=0))
     a = ap.parse_args()
@@ -93,7 +99,7 @@ def main():
     files = {"keys/" + p.relative_to(SRC).as_posix(): p for p in SRC.rglob("*.json")}
     base = API.format(acct=acct, bucket=BUCKET)
     have = existing(base, token)
-    todo = plan(files, have, a.now)
+    todo = plan(files, have, a.now, a.only_new)
     print(f"days up to {frozen_until(a.now)} have started somewhere: those already up stay as they are")
     if a.dry_run:
         for key, _, why in todo:

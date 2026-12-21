@@ -71,7 +71,9 @@ jobs:
 
       - name: Download prices
         # Stops here if Yahoo refuses many tickers (rate limit or a changed endpoint).
-        run: python3 scripts/fetch_prices.py --max-fail 25
+        run: |
+          set -o pipefail
+          python3 scripts/fetch_prices.py --max-fail 25 2>&1 | tee /tmp/fetch.txt
 
       - name: Validate categories
         run: |
@@ -121,6 +123,7 @@ jobs:
           {
             echo "### Daily puzzle publish: prices through ${through}"
             echo
+            if [ -f /tmp/fetch.txt ]; then echo "Tickers that failed to download:"; echo '```'; grep -i -E "fail|error" /tmp/fetch.txt | tail -n 30 || echo none; echo '```'; fi
             for f in guard publish; do if [ -f /tmp/$f.txt ]; then echo '```'; tail -n 15 /tmp/$f.txt; echo '```'; fi; done
             if [ -f /tmp/play.txt ]; then echo '```'; tail -n 1 /tmp/play.txt; echo '```'; fi
           } >> "$GITHUB_STEP_SUMMARY"
@@ -130,6 +133,7 @@ jobs:
         with:
           name: daily-publish-reports
           path: |
+            /tmp/fetch.txt
             /tmp/validate.txt
             /tmp/guard.txt
             /tmp/play.txt
