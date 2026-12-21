@@ -96,6 +96,7 @@ input.bad{animation:shake .25s var(--out)}
 .sum b{display:inline-block;font:800 clamp(52px,15vw,80px)/.9 var(--cond);font-variant-numeric:tabular-nums}
 .board{max-height:48vh;overflow:auto;margin:0 0 22px -14px;padding-left:14px}
 .note{font-size:14px;font-weight:500;margin:0 0 12px}
+#lerr{margin:10px 0 0}
 .big:focus{outline:none}
 /* end */
 .big{font:800 min(clamp(64px,min(27vw,calc(var(--vh)*30)),180px),calc((min(100vw,760px) - 40px)/(var(--n,7)*.6)))/.82 var(--cond);letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin:8px 0 22px -.03em}
@@ -324,6 +325,9 @@ function begin(){if(MODE==='vault'){PER=VPER;VSEED=Math.floor(Math.random()*4294
 // The run's rounds. Public page: today's from /api/day/<date> (kept for replays), or 5 Vault rounds
 // dealt by the Worker with its seed. Throws if the Worker can't be reached; the caller says so.
 const DAYR={};
+// TURN counts the player's actions (mode or period pick, Start, Play again). A background restore of
+// today's saved run (startup) only takes effect if TURN hasn't moved since it began.
+let TURN=0;
 async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error(u+' '+r.status);const j=await r.json();
   if(!j||!Array.isArray(j.rounds)||!j.rounds.length||!j.rounds.every(x=>x&&Array.isArray(x.items)&&Array.isArray(x.gone)))throw new Error(u+' bad data');return j}
 async function load(){if(FULL){begin();return}
@@ -420,14 +424,14 @@ function intro(){
   :`<p class="k day">Today's set · ${esc(DAY)}<br>Returns ${esc(dfmt(DAILY.start))} – ${esc(dfmt(DAILY.end))}</p>`}
   <button class="p" id="go">${!V&&doneToday()?'View results':'Start with $10,000'}</button>
   <p class="note" id="lerr" role="alert" hidden>Couldn't load ${V?'the Vault':"today's set"}. Check your connection and try again.</p></div></div></div>`;
-  const pick=(id,set)=>$(id)&&$(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{set(b.dataset.k);intro();$(id).querySelector(`button[data-k="${b.dataset.k}"]`).focus()});
+  const pick=(id,set)=>$(id)&&$(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{TURN++;set(b.dataset.k);intro();$(id).querySelector(`button[data-k="${b.dataset.k}"]`).focus()});
   pick('modes',k=>{MODE=k});pick('pers',k=>{VPER=k});
   // Today's Daily already finished: the button reopens that result instead of starting over.
   // Rounds come from the Worker on the public site: the button waits, and says so if they can't be loaded.
-  $('go').onclick=async()=>{const g=$('go'),t=g.textContent;if(g.disabled)return;g.disabled=true;g.textContent='Loading…';$('lerr').hidden=true;
+  $('go').onclick=async()=>{const g=$('go'),t=g.textContent;if(g.disabled)return;TURN++;g.disabled=true;g.textContent='Loading…';$('lerr').hidden=true;
     try{if(!V&&doneToday()&&await loadRun()){shown=S.bank;$('bank').textContent=fmt(S.bank);end(true);return}await load()}
     catch(e){g.disabled=false;g.textContent=t;$('lerr').hidden=false;g.focus();return}
-    S.phase='play';GAME=LIVE?rid():'';ev('start',{d7:d7()});play()};}
+    S=fresh();S.phase='play';GAME=LIVE?rid():'';ev('start',{d7:d7()});play()};}
 
 function play(){
   const p=PROMPTS[S.i];S.picks[S.i]=S.picks[S.i]||[];S.amt[S.i]=S.amt[S.i]||[];S.at[S.i]=S.at[S.i]||[];left=SECS;scene(COL[S.i%COL.length]);
@@ -626,15 +630,19 @@ function end(back){
    <button id="share2">Share</button></aside>`;
   document.querySelectorAll('#stage [data-r]').forEach(e=>e.onclick=()=>sheet(+e.dataset.r,+e.dataset.i,e));
   $('share').onclick=share;$('share2').onclick=share;
-  $('again').onclick=()=>{ev('again');if(vaultNext)MODE='vault';closeSheet(true);clearTimeout(tickT);cancelAnimationFrame(raf);S=fresh();shown=START;$('bank').textContent=fmt(START);intro()};
+  $('again').onclick=()=>{TURN++;ev('again');if(vaultNext)MODE='vault';closeSheet(true);clearTimeout(tickT);cancelAnimationFrame(raf);S=fresh();shown=START;$('bank').textContent=fmt(START);intro()};
   const to=new Promise(r=>setTimeout(()=>r(null),10000));
   $('total').focus();
   const run=S;Promise.race([back?realScores(S.bank,true):realScores(S.bank),to]).then(v=>{if(run!==S)return;if(v&&v.length>=REAL_MIN&&$('cmp')){const r=cmp(v,true);CMP=r;$('cmp').innerHTML=r.html;$('lead').textContent=r.lead}else if(v&&$('cmp')){const n=$('cmp').querySelector('.note');if(n)n.textContent+=` ${v.length} so far.`}}).catch(()=>{});
 }
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1800)}
 /*__DEV__*/
-// Today's Daily already finished on this device: reopen it once its rounds are loaded (the start screen shows meanwhile).
-intro();if(doneToday())loadRun().then(ok=>{if(ok&&S.phase==='end'&&$('go')&&!$('go').disabled){shown=S.bank;$('bank').textContent=fmt(S.bank);end(true)}}).catch(()=>{});
+// Today's Daily already finished on this device: fetch its rounds, then reopen it, unless the player has done
+// anything meanwhile (TURN moved). The fetch is the only wait: loadRun() then finds the rounds cached and runs
+// with no gap a click could land in. Meanwhile the button reads "Loading…"; if the fetch fails it's usable again.
+intro();if(doneToday()){const t=TURN,g=$('go'),idle=()=>{if(g===$('go')&&t===TURN){g.disabled=false;g.textContent='View results'}};g.disabled=true;g.textContent='Loading…';
+  (FULL?Promise.resolve():getJSON('/api/day/'+DAY).then(j=>{DAYR[DAY]=DAYR[DAY]||j})).then(async()=>{
+    if(t!==TURN)return;if(await loadRun()&&t===TURN){shown=S.bank;$('bank').textContent=fmt(S.bank);end(true)}else idle()}).catch(idle)}
 }
 </script>
 </body>

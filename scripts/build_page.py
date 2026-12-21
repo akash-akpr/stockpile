@@ -23,6 +23,8 @@ DEV = "/*__DEV__*/"
 
 
 def norm(s):
+    # Python's lower() and unicodedata can differ from JS for rare characters (e.g. "İ"); the play test
+    # compares every DATA.pool hash with the page's own computation, so CI catches any drift.
     """The page's norm(): lower, strip accents (U+0300-U+036F), & -> and, drop ' ’ . !, non-alphanumerics -> space, no leading 'the '."""
     s = unicodedata.normalize("NFD", s.lower())
     s = "".join(ch for ch in s if not 0x300 <= ord(ch) <= 0x36F).replace("&", " and ")

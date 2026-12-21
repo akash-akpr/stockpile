@@ -48,8 +48,9 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
  // /api/day/ and /api/vault/ answered by the Worker's own code. SEED pins the next Vault deal; DOWN makes them fail.
  const puzzle=await import(path.resolve(__dirname,'../worker/src/puzzle.js'));
  const KEYS={get:async k=>{const f=path.join(DIST,k);if(!f.startsWith(DIST+path.sep)||!fs.existsSync(f))return null;const t=fs.readFileSync(f,'utf8');return {body:t,json:async()=>JSON.parse(t)}}};
- let SEED,DOWN=false,APICALLS=[];
+ let SEED,DOWN=false,APICALLS=[],DAYDELAY=0,VAULTDELAY=0;
  const api=async r=>{APICALLS.push(r.request().url());if(DOWN)return r.fulfill({status:503,body:'down'});
+  const wait=r.request().url().includes('/api/day/')?DAYDELAY:VAULTDELAY;if(wait)await new Promise(z=>setTimeout(z,wait));
   const out=await puzzle.handle(new Request(r.request().url()),{KEYS},Date.now(),SEED);r.fulfill({status:out.status,headers:Object.fromEntries(out.headers),body:await out.text()})};
  const newContext=b.newContext.bind(b);b.newContext=async o=>{const c=await newContext(o);await c.route(/\/api\/(day|vault)\//,api);return c};
  // The full answer key, for working out what the public page should show.
@@ -365,6 +366,21 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
   ok('worker back: the game starts',await p.locator('#q').count()===1&&!(await p.isVisible('#lerr').catch(()=>false)));
   ok('one /api/day request for the run',APICALLS.filter(u=>u.includes('/api/day/')).length===1,APICALLS.join(' '));
   await c.close()}
+ // A returning player who finished today's Daily: the saved result loads in the background. If they pick the
+ // Vault and start while it's still loading, the Vault run starts fresh, and the old result never pops up over it.
+ {const c=await b.newContext({viewport:{width:1280,height:900}});const p=await c.newPage();await p.goto(URL);
+  const save=()=>p.evaluate(()=>{const d=new Date(),day=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),e=[[],[],[],[],[]];
+   localStorage.setItem('hr_daily',JSON.stringify({day,per:DATA.periods.find(x=>x.mode==='daily').id,bank:12345,broke:-1,picks:e,amt:e,at:e}))});
+  // The saved Daily's rounds land first (1 s), the Vault's later (2.5 s): the order that used to corrupt the run.
+  await save();DAYDELAY=1000;VAULTDELAY=2500;await p.reload();
+  ok('returning player: start button reads Loading… while the saved result loads',(await p.textContent('#go')).includes('Loading'));
+  await p.click('#modes button[data-k=vault]');await p.click('#go');await p.waitForSelector('#q',{timeout:8000}).catch(()=>{});
+  await p.waitForTimeout(1500);VAULTDELAY=0;
+  const k=await p.textContent('#stage .k').catch(()=>''),bank=await p.textContent('#bank');
+  ok('returning player: Vault started mid-restore is round 1 with $10,000, no Daily result over it',/^Round 1 of 5 · Vault/.test(k.trim())&&bank.includes('10,000')&&await p.locator('#q').count()===1&&await p.locator('#total').count()===0,`${k} | ${bank}`);
+  DAYDELAY=800;await p.goto(URL);await save();await p.reload();await p.waitForSelector('#total',{timeout:8000}).catch(()=>{});
+  ok('returning player, hands off: the saved result reopens by itself',(await p.textContent('#total').catch(()=>'')).includes('12,345'));
+  DAYDELAY=0;await c.close()}
  await b.close();
  const fails=res.filter(r=>r[0]==='FAIL').length,warns=res.filter(r=>r[0]==='WARN').length;
  console.log(`FAILS ${fails} of ${res.length} checks, ${warns} warnings. Screenshots in ${SHOTS}`);
