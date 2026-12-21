@@ -8,7 +8,7 @@ snapshot: ; python3 scripts/prices_snapshot.py pack && python3 scripts/prices_sn
 data: ; python3 scripts/build_data.py
 # Append days to config/schedule.json (90 past today); days already there never change.
 schedule: ; python3 scripts/schedule.py extend
-page: ; python3 scripts/build_page.py
+page: ; python3 scripts/build_page.py && python3 scripts/build_keys.py
 # Rebuild the page, serve dist/ on this machine only and open the dev build. Ctrl-C stops it.
 PORT ?= 8765
 OPEN ?= $(shell command -v open || command -v xdg-open)

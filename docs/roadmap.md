@@ -65,7 +65,7 @@ All five "Now" items from the 2026-12-17 review, in one PR.
 - **Related:** "Keep the answer key out of the page" (the frozen schedule
   is also what lets a server hand out one day at a time).
 
-### Keep the answer key out of the page *(Level (b): server half in review, page half next)*
+### Keep the answer key out of the page *(Level (b): in review, PRs #39 and #40)*
 
 - **Why:** `build_page.py` inlines all of `data/prompts.json` into the
   page: every one of the 108 categories, every accepted company with its
@@ -133,10 +133,16 @@ All five "Now" items from the 2026-12-17 review, in one PR.
   never overwritten once its day has started or is about to). The Worker
   serves `/api/day/<date>` only once the date has started somewhere (UTC+14)
   and deals `/api/vault/<period>` itself with a fresh seed (same rule as the
-  page's `vaultSet`; 1,800 deals compared, 0 differ). **Next, page half:**
-  the page fetches these instead of inlining the key, ships only hashed
-  names for the cross-pool check, and shows "couldn't load today's puzzle,
-  try again" if the Worker is down (assumed; not shipping an old key).
+  page's `vaultSet`; 1,800 deals compared, 0 differ).
+- **Built, page half:** `dist/index.html` inlines no answers, schedule or
+  names (166 KB, 87 KB compressed, was 1.4 MB / 322 KB). It fetches each
+  run's rounds, keeps only hashes of the pool's names for the cross-pool
+  check (built by a Python twin of the page's norm/keys/hash; the play test
+  compares all 14,300 against the full key), and if the Worker can't be
+  reached shows "Couldn't load today's set. Check your connection and try
+  again." (assumed; no old key shipped as a fallback). `dist/dev.html` and
+  the new `dist/artifact.html` (for Claude artifacts) inline the full key.
+  CLAUDE.md names the fetch as the second same-origin exception.
 - **Limit found in review (PR #39):** the GitHub repo is public, and
   `data/prompts.json`, `config/schedule.json` and `config/categories.json`
   hold every answer and every scheduled day. So (b) keeps answers out of

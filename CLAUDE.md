@@ -34,7 +34,13 @@ Ask the user before republishing the live game or changing scoring rules.
   data/raw/; after downloading new prices, `make snapshot` and commit the lock
   (docs/development.md "Price snapshot").
 - The page stays one self-contained HTML file: no external scripts, fonts,
-  trackers or third-party requests. One exception: pseudonymous game events sent
+  trackers or third-party requests. Two exceptions, both to our own origin.
+  First, puzzle data: the public page (dist/index.html) carries no answers
+  and fetches each run's rounds with `fetch` from `/api/day/<date>` and
+  `/api/vault/<period>` on our Worker (user decision 2026-12-20; if that
+  fails it says so and nothing else happens). dist/dev.html and
+  dist/artifact.html inline the whole key and fetch nothing; neither is
+  deployed. Second, pseudonymous game events sent
   with `navigator.sendBeacon` to our own `/api/event`, only when
   `location.hostname` is `stockpilegame.app`. Events carry a random player
   ID kept in localStorage (no cookie, no IP, no account) and a per-game ID,

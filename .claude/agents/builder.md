@@ -12,10 +12,11 @@ You change game code. You get one specific task from the coordinator.
   `git -c safe.directory='*' ...`.
 - The game is one self-contained file, src/index.html (all CSS and JS
   inline). Data goes in at the `/*__DATA__*/null` marker; keep exactly one.
-  Don't add external scripts, fonts or network calls: dist/index.html must
-  work offline and as a Claude artifact. The only exception is the event
-  beacon in CLAUDE.md (same-origin `/api/event`, live host only, fails
-  silently).
+  Don't add external scripts, fonts or network calls. The only exceptions
+  are in CLAUDE.md: the public page fetches its rounds from same-origin
+  `/api/day/` and `/api/vault/` (FULL builds, dev.html and artifact.html,
+  inline the key and fetch nothing), and the event beacon (same-origin
+  `/api/event`, live host only, fails silently).
 - Escape anything shown from data or user input with esc(). Keep it usable
   on a phone (no horizontal scroll at 375px wide) and by keyboard.
 - Don't edit config/categories.json, config/periods.json or data/; that's

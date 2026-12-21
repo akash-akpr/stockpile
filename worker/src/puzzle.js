@@ -50,7 +50,8 @@ export function deal(cats, seed) {
   return set.map(c => c[0]);
 }
 
-export async function handle(req, env, now = Date.now()) {
+// now and seed are for tests (tests/play.cjs pins the Vault deal); production passes neither.
+export async function handle(req, env, now = Date.now(), seed = undefined) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { allow: 'GET, HEAD' } });
   if (!env.KEYS) return notFound('no data');
   const path = new URL(req.url).pathname;
@@ -72,14 +73,14 @@ export async function handle(req, env, now = Date.now()) {
     const idx = await env.KEYS.get(`keys/vault/${m[1]}/index.json`);
     if (!idx) return notFound('no such period');
     const { period, cats } = await idx.json();
-    const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-    const ids = deal(cats, seed);
+    const sd = seed === undefined ? crypto.getRandomValues(new Uint32Array(1))[0] : seed >>> 0;
+    const ids = deal(cats, sd);
     const rounds = await Promise.all(ids.map(async id => {
       const o = await env.KEYS.get(`keys/vault/${m[1]}/${id}.json`);
       return o ? o.json() : null;
     }));
     if (rounds.some(r => !r)) return notFound('incomplete period');
-    return json(JSON.stringify({ period, seed, rounds }), 'no-store');
+    return json(JSON.stringify({ period, seed: sd, rounds }), 'no-store');
   }
 
   return notFound('not found');

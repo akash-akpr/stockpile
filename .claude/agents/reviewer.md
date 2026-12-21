@@ -22,8 +22,11 @@ Check:
   changed with it.
 - Page safety: text from data or input goes through esc(); no innerHTML with
   raw input; no external scripts, trackers or third-party requests; nothing
-  secret committed (data/raw/ stays git-ignored). The one allowed call is
-  sendBeacon to same-origin `/api/event`, gated on the stockpilegame.app
+  secret committed (data/raw/ stays git-ignored). The allowed calls are
+  `fetch` of same-origin `/api/day/<date>` and `/api/vault/<period>` (puzzle
+  data; dist/index.html must inline no answers, schedule or names, only
+  DATA.periods, DATA.pool hashes and DATA.gen) and sendBeacon to
+  same-origin `/api/event`, gated on the stockpilegame.app
   host: check it sends only the fields CLAUDE.md allows (the random
   `hr_uid` player ID, the per-game ID, and at most 40 characters of guess
   text on `guess` events), no cookies or other player input, and that a
