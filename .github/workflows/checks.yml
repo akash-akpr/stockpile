@@ -99,6 +99,8 @@ jobs:
         run: |
           python3 scripts/build_keys.py
           node worker/test.mjs
+          # The daily publish's data guard (here mostly for its schedule-runway check).
+          python3 scripts/data_guard.py data/prompts.json
 
       - name: Install Playwright outside the repo
         run: |

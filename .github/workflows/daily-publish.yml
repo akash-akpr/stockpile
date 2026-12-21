@@ -1,0 +1,136 @@
+# Publishes fresh puzzle data every day, with no PR and no human step, when every check
+# passes (user decision 2026-12-20: data goes live on green checks; code still goes through PRs).
+#   1. moves "Last 12 months" to end yesterday (scripts/roll_periods.py, not committed)
+#   2. downloads every ticker's prices from Yahoo (full history, so dividend and split
+#      adjustments are always current)
+#   3. checks: category validator, `make` (with build_data's own shrink guard),
+#      scripts/data_guard.py against main's committed answer key, the Worker tests, and
+#      tests/play.cjs playing the built page through the real Worker code
+#   4. only if all pass: uploads the day and Vault files to R2 (scripts/publish_keys.py),
+#      where the Worker serves them. A day that has started anywhere is never changed, so a
+#      run at 06:30 UTC refreshes tomorrow onward.
+# It changes nothing in git and never touches the page. A failed run publishes nothing and
+# the game keeps serving what's already up (day files are uploaded weeks ahead); GitHub
+# emails the failure. It also runs when a merge to main changes what the files are built
+# from (categories, schedule, answer key, the build scripts), so an alias fix goes live
+# the same day. config/periods.json, data/prompts.json and the price snapshot in git are
+# still updated monthly (monthly-refresh.yml); they're the baseline the guard compares with.
+#
+# Needs the secrets CLOUDFLARE_API_TOKEN (R2 edit on stockpile-data) and CLOUDFLARE_ACCOUNT_ID.
+
+name: Daily puzzle publish
+
+on:
+  schedule:
+    - cron: "30 6 * * *" # 06:30 UTC: yesterday's US close is final; tomorrow starts in UTC+14 at 10:00
+  push:
+    branches: [main]
+    paths:
+      - config/categories.json
+      - config/schedule.json
+      - data/prompts.json
+      - scripts/build_data.py
+      - scripts/letters.py
+      - scripts/build_keys.py
+      - scripts/publish_keys.py
+      - scripts/data_guard.py
+      - .github/workflows/daily-publish.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Keep main's answer key as the baseline
+        run: cp data/prompts.json /tmp/baseline.json
+
+      - name: Move "Last 12 months" to end yesterday
+        run: |
+          python3 scripts/roll_periods.py
+          git diff --stat -- config/periods.json
+
+      - name: Download prices
+        # Stops here if Yahoo refuses many tickers (rate limit or a changed endpoint).
+        run: python3 scripts/fetch_prices.py --max-fail 25
+
+      - name: Validate categories
+        run: |
+          set -o pipefail
+          python3 scripts/validate_categories.py 2>&1 | tee /tmp/validate.txt
+
+      - name: Build
+        run: make
+
+      - name: Data guard
+        run: |
+          set -o pipefail
+          python3 scripts/data_guard.py /tmp/baseline.json 2>&1 | tee /tmp/guard.txt
+
+      - name: Worker tests
+        run: node worker/test.mjs
+
+      - name: Install Playwright outside the repo
+        run: |
+          mkdir -p /tmp/pw && cd /tmp/pw
+          npm init -y >/dev/null
+          npm install playwright@1 >/dev/null
+          npx playwright install --with-deps chromium
+
+      - name: Play the page headless
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+          SHOTS: /tmp/shots
+        run: |
+          set -o pipefail
+          python3 -m http.server 8791 -d dist >/dev/null 2>&1 &
+          sleep 1
+          node tests/play.cjs 2>&1 | tee /tmp/play.txt
+
+      - name: Publish to R2
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -o pipefail
+          python3 scripts/publish_keys.py 2>&1 | tee /tmp/publish.txt
+
+      - name: Summary
+        if: always()
+        run: |
+          through=$(python3 -c "import json;print(next(p['end'] for p in json.load(open('config/periods.json')) if p.get('mode')=='daily'))" 2>/dev/null || echo "?")
+          {
+            echo "### Daily puzzle publish: prices through ${through}"
+            echo
+            for f in guard publish; do [ -f /tmp/$f.txt ] && { echo '```'; tail -n 15 /tmp/$f.txt; echo '```'; }; done
+            [ -f /tmp/play.txt ] && { echo '```'; tail -n 1 /tmp/play.txt; echo '```'; }
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: daily-publish-reports
+          path: |
+            /tmp/validate.txt
+            /tmp/guard.txt
+            /tmp/play.txt
+            /tmp/publish.txt
+            /tmp/shots
+          if-no-files-found: ignore

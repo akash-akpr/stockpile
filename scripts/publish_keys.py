@@ -1,17 +1,18 @@
 """Upload dist/keys/ (scripts/build_keys.py) to the private R2 bucket under keys/, where the
-Worker serves it (worker/src/puzzle.js). The deploy (pages.yml) runs it after every check
-passes; that's the data going live, with no human step (the user's rule, 2026-12-20).
+Worker serves it (worker/src/puzzle.js). The daily workflow (daily-publish.yml) runs it after
+every check passes; that's the data going live, with no human step (the user's rule, 2026-12-20).
 
 Rules:
-  - A day that has started somewhere, or starts within about a day (date <= UTC today + 1),
-    is never overwritten once uploaded: players mid-game keep the answers they started with.
-    It's uploaded only if it's missing.
+  - A day that has started anywhere (the Worker serves a date once it has begun in UTC+14),
+    or starts within the next hour, is never overwritten once uploaded: players mid-game keep
+    the answers they started with. It's uploaded only if it's missing. So a run at 06:30 UTC
+    can still refresh tomorrow, which no one can play until 10:00 UTC.
   - Later days and the Vault files are uploaded when their content changed (MD5 against the
     object's etag), so a run that changes nothing uploads nothing.
   - Nothing is deleted.
 
 Needs CLOUDFLARE_API_TOKEN (R2 edit) and CLOUDFLARE_ACCOUNT_ID, as in CI.
-  python3 scripts/publish_keys.py [--dry-run] [--today YYYY-MM-DD]
+  python3 scripts/publish_keys.py [--dry-run] [--now YYYY-MM-DDTHH:MM]   (--now in UTC, for tests)
 Uses Cloudflare's REST API with urllib (no packages).
 """
 import argparse, concurrent.futures, datetime, hashlib, json, os, pathlib, sys, time, urllib.parse, urllib.request
@@ -54,15 +55,24 @@ def existing(base, token):
             return out
 
 
-def plan(files, have, today):
-    """[(key, path, why)] to upload. files: {key: path}; have: {key: etag}."""
-    frozen_until = (datetime.date.fromisoformat(today) + datetime.timedelta(days=1)).isoformat()
+LEAD = datetime.timedelta(hours=14)  # the earliest time zone, UTC+14 (as in worker/src/puzzle.js latestDay)
+MARGIN = datetime.timedelta(hours=1)
+
+
+def frozen_until(now):
+    """The last date that has started anywhere by now + MARGIN. now: a naive UTC datetime."""
+    return (now + LEAD + MARGIN).date().isoformat()
+
+
+def plan(files, have, now):
+    """[(key, path, why)] to upload. files: {key: path}; have: {key: etag}; now: naive UTC datetime."""
+    frozen = frozen_until(now)
     todo = []
     for key, path in sorted(files.items()):
         if key not in have:
             todo.append((key, path, "new"))
             continue
-        if key.startswith("keys/days/") and key[len("keys/days/"):][:10] <= frozen_until:
+        if key.startswith("keys/days/") and key[len("keys/days/"):][:10] <= frozen:
             continue  # started (or about to): never changed once it's up
         if hashlib.md5(path.read_bytes()).hexdigest() != have[key]:
             todo.append((key, path, "changed"))
@@ -72,7 +82,8 @@ def plan(files, have, today):
 def main():
     ap = argparse.ArgumentParser(description="Upload dist/keys/ to R2")
     ap.add_argument("--dry-run", action="store_true", help="list what would upload, change nothing")
-    ap.add_argument("--today", default=datetime.datetime.now(datetime.timezone.utc).date().isoformat())
+    ap.add_argument("--now", type=datetime.datetime.fromisoformat,
+                    default=datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None, microsecond=0))
     a = ap.parse_args()
     token, acct = os.environ.get("CLOUDFLARE_API_TOKEN"), os.environ.get("CLOUDFLARE_ACCOUNT_ID")
     if not token or not acct:
@@ -82,7 +93,8 @@ def main():
     files = {"keys/" + p.relative_to(SRC).as_posix(): p for p in SRC.rglob("*.json")}
     base = API.format(acct=acct, bucket=BUCKET)
     have = existing(base, token)
-    todo = plan(files, have, a.today)
+    todo = plan(files, have, a.now)
+    print(f"days up to {frozen_until(a.now)} have started somewhere: those already up stay as they are")
     if a.dry_run:
         for key, _, why in todo:
             print(f"would upload {key} ({why})")
