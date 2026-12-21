@@ -231,7 +231,7 @@ All five "Now" items from the 2026-12-17 review, in one PR.
   buyouts), or leave such companies out of that period.
 - **Effort:** small. **Who:** market-data, builder.
 
-### Hosted price store and a daily, automated data pipeline *(In review: daily publish, PR #42)*
+### Hosted price store and a daily, automated data pipeline *(In review: daily publish, PR #45)*
 
 - **Decided (user, 2026-12-20):** data goes live automatically when every
   check passes; code still goes through PRs. Store: R2.
