@@ -358,9 +358,11 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
   ok('public page: generic first words match the full key',JSON.stringify(exp[1])===JSON.stringify(pub.gen));
   await c.close()}
  // Worker down: the start button says so and stays usable; once it's back, the game starts. One fetch per day.
- {const c=await b.newContext({viewport:{width:1280,height:900}});const p=await c.newPage();DOWN=true;await p.goto(URL);
+ {const c=await b.newContext({viewport:{width:375,height:800}});const p=await c.newPage();DOWN=true;await p.goto(URL);
   await p.click('#go');await p.waitForSelector('#lerr:not([hidden])',{timeout:5000}).catch(()=>{});
-  ok('worker down: "couldn\'t load" shown, button back and usable',await p.isVisible('#lerr')&&!(await p.isDisabled('#go'))&&(await p.textContent('#go')).includes('Start'),await p.textContent('#lerr'));
+  ok('worker down: "couldn\'t load" shown, button reads Try again and is usable',await p.isVisible('#lerr')&&!(await p.isDisabled('#go'))&&(await p.textContent('#go')).includes('Try again'),await p.textContent('#lerr'));
+  const bx=await p.$eval('#lerr',e=>{const r=e.getBoundingClientRect();return [r.top,r.bottom,innerHeight]});
+  ok('worker down: the note is on screen at 375×800',bx[0]>=0&&bx[1]<=bx[2]+1,JSON.stringify(bx));
   ok('worker down: still on the start screen',await p.locator('#q').count()===0);
   DOWN=false;APICALLS=[];await p.click('#go');await p.waitForSelector('#q',{timeout:5000}).catch(()=>{});
   ok('worker back: the game starts',await p.locator('#q').count()===1&&!(await p.isVisible('#lerr').catch(()=>false)));
