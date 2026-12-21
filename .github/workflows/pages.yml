@@ -1,6 +1,7 @@
 # Publishes the game to GitHub Pages whenever what the page is built from changes on
 # main: src/, the answer key data/prompts.json or the page build script (and on demand
-# from the Actions tab). dist/ isn't in git: the deploy job builds it here. Only the
+# from the Actions tab). dist/ isn't in git: the deploy job builds it here, and uploads the
+# per-day puzzle files (dist/keys/) to R2 for the Worker. Only the
 # player page goes up: dist/dev.html shows every answer, so it stays off the site.
 # It runs the same checks as every PR first (checks.yml: shrink guard, validator,
 # answer key against the price snapshot, page build, headless play test) and publishes nothing if any fail.
@@ -17,6 +18,8 @@ on:
       - src/**
       - data/prompts.json
       - scripts/build_page.py
+      - scripts/build_keys.py
+      - scripts/publish_keys.py
       - .github/workflows/pages.yml
   workflow_dispatch:
 
@@ -47,6 +50,16 @@ jobs:
           python-version: "3.12"
       - name: Build the page
         run: python3 scripts/build_page.py
+      # The puzzle files the Worker serves (/api/day/, /api/vault/) go up before the page,
+      # so a page that fetches them never finds them missing. Today's and tomorrow's day
+      # files are never overwritten once up (scripts/publish_keys.py).
+      - name: Publish puzzle data to R2
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python3 scripts/build_keys.py
+          python3 scripts/publish_keys.py
       - name: Stage the player page only
         run: |
           mkdir _site

@@ -19,6 +19,9 @@ There are two modes. **Daily**: everyone gets the same 5 categories each day, wi
 | `data/prices.lock.json` | Which price snapshot `data/prompts.json` was built from: bucket, key, sha256, ticker count. Written by `prices_snapshot.py pack`. |
 | `scripts/build_data.py` | Computes each ticker's return and leverage per period into `data/prompts.json`, plus a 32-point price path per ticker and period for the chart drawn on each guess. |
 | `src/dev.js` | Dev tools, pasted into `dist/dev.html` only (see [Dev build](#dev-build)). |
+| `scripts/build_keys.py` | Splits `data/prompts.json` into the puzzle files the Worker serves: one per scheduled day and, per Vault period, an index plus one file per category, in `dist/keys/`. |
+| `scripts/publish_keys.py` | Uploads `dist/keys/` to R2 (`keys/`) in the deploy job: only new or changed files, and never a day that has started or starts tomorrow once it's up. |
+| `worker/` | The Cloudflare Worker: usage events, share-link previews and the puzzle data endpoints `/api/day/` and `/api/vault/` (see `worker/README.md`). |
 | `scripts/build_page.py` | Inlines the data into the page and writes `dist/index.html` and `dist/dev.html`. |
 | `scripts/validate_categories.py` | Checks the category config against downloaded prices: dead or delisted tickers, names or aliases that mean two companies in one round, and thin rounds. `--names` lists every ticker with Yahoo's name for it; `--no-prices` runs only the checks that don't need `data/raw/` (as CI does). Run after `make prices`; exits 1 on any FAIL. |
 | `scripts/analysis/balance.py` | Flags thin or lopsided rounds per category and period in `data/prompts.json` and compares returns and leverage with an older build. Run from the repo root after `make` (see below). |
@@ -26,7 +29,7 @@ There are two modes. **Daily**: everyone gets the same 5 categories each day, wi
 | `dist/index.html` | The built, self-contained game (not in git: `make` writes it, CI builds it). Open it in a browser or host it anywhere. |
 | `dist/dev.html` | The same game plus a dev panel. Not for players. |
 | `.github/workflows/checks.yml` | On every PR and push to main: the shrink guard against the base branch, the validator (`--no-prices`), the answer key against the pinned price snapshot (with the full validator; needs the Cloudflare R2 secrets), the page build and `tests/play.cjs`. |
-| `.github/workflows/pages.yml` | Runs `checks.yml`, then builds and publishes `dist/index.html` (only) to GitHub Pages when `src/`, `data/prompts.json` or `scripts/build_page.py` changes on main. |
+| `.github/workflows/pages.yml` | Runs `checks.yml`, then builds `dist/index.html`, uploads the puzzle files to R2 and publishes the page (only) to GitHub Pages when `src/`, `data/prompts.json` or the build or publish scripts change on main. |
 | `.github/workflows/monthly-refresh.yml` | On the 1st of each month: rolls the periods, downloads prices, validates, rebuilds, plays the page, stores a new price snapshot and opens a PR. |
 
 ## Build

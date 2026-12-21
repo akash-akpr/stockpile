@@ -1,7 +1,7 @@
 # Cloudflare Worker for Stockpile usage events and share-link previews. Deploy from this folder:
 #   npx wrangler login     (once)
 #   npx wrangler deploy
-# GitHub Pages keeps serving the game; only /api/event and /r/* go to this Worker.
+# GitHub Pages keeps serving the game; only /api/event, /api/day/*, /api/vault/* and /r/* go to this Worker.
 name = "stockpile-events"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
@@ -9,7 +9,15 @@ workers_dev = false
 routes = [
   { pattern = "stockpilegame.app/api/event", zone_name = "stockpilegame.app" },
   { pattern = "stockpilegame.app/r/*", zone_name = "stockpilegame.app" },
+  { pattern = "stockpilegame.app/api/day/*", zone_name = "stockpilegame.app" },
+  { pattern = "stockpilegame.app/api/vault/*", zone_name = "stockpilegame.app" },
 ]
+
+# Puzzle data (scripts/build_keys.py, uploaded by scripts/publish_keys.py under keys/). Private bucket:
+# the Worker serves a day only once it has started (worker/src/puzzle.js).
+[[r2_buckets]]
+binding = "KEYS"
+bucket_name = "stockpile-data"
 
 [[analytics_engine_datasets]]
 binding = "EVENTS"

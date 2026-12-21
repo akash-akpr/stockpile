@@ -1,7 +1,8 @@
-# Stockpile Worker: usage events and share previews
+# Stockpile Worker: usage events, share previews and puzzle data
 
-A Cloudflare Worker on two paths of `stockpilegame.app`: `/api/event` (below)
-and `/r/*`, the share links (see "Share links").
+A Cloudflare Worker on four paths of `stockpilegame.app`: `/api/event` (below),
+`/r/*`, the share links (see "Share links"), and `/api/day/*` and
+`/api/vault/*`, the puzzle data (see "Puzzle data").
 
 ## Usage events
 
@@ -78,6 +79,31 @@ https://stockpilegame.app/r/d/12m/20261218/14820/82s/1960_-1240_3410_310_380
 Check it in Node (no account needed), saving the sample cards to look at:
 `node worker/test.mjs /tmp/cards`
 
+## Puzzle data
+
+So the page doesn't have to carry every answer (docs/roadmap.md "Keep the
+answer key out of the page"), `src/puzzle.js` serves the rounds from the
+private R2 bucket `stockpile-data` (binding `KEYS`):
+
+- `GET /api/day/<YYYY-MM-DD>`: that date's 5 Daily rounds (`keys/days/<date>.json`),
+  only once the date has started somewhere on Earth (UTC+14). Earlier
+  requests for a future date get 404 `{"error":"not yet"}`, so neither the
+  page nor the Worker hands out days ahead. (The repo is public and still
+  holds the full answer key and schedule; see the roadmap item.) Recent days are cached 5 minutes, older
+  ones a day.
+- `GET /api/vault/<period>`: 5 Vault rounds for that period, dealt here (at
+  most one per group, from categories with 8+ answers in the period) with a
+  fresh random seed, which is returned for the page's simulated crowd.
+  Never cached. Repeated calls can collect a period's whole Vault pool;
+  accepted, since past years have nothing at stake.
+
+The files are built by `scripts/build_keys.py` and uploaded by
+`scripts/publish_keys.py` in the deploy job (`.github/workflows/pages.yml`).
+Once a day file is up, it is never overwritten from the day before it starts,
+so answers don't change mid-game. Nothing about a request is stored.
+`node worker/test.mjs` checks both endpoints against `dist/keys/` (build it
+first).
+
 ## Deploy
 
 ```sh
@@ -90,9 +116,14 @@ Deploy the Worker before merging a page change that sends events or share
 links. Until it's deployed, beacons get an error from GitHub Pages and are
 silently dropped, and share links open GitHub's 404 page with no preview.
 
+Deploy the Worker, and let the deploy job upload the puzzle data, before
+merging a page change that fetches `/api/day/` or `/api/vault/`.
+
 Check it:
 `curl -i -X POST https://stockpilegame.app/api/event -d '{"t":"share"}'`
-returns 204, and
+returns 204,
+`curl -s https://stockpilegame.app/api/day/$(date -u +%F) | head -c 80` shows
+today's rounds, and
 `curl -s https://stockpilegame.app/r/d/12m/20261218/14820/82s/1960_-1240_3410_310_380 | grep og:image`
 shows the card's address.
 

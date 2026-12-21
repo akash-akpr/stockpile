@@ -1,4 +1,5 @@
-// Stockpile's Worker: usage events on /api/event, and share-link previews on /r/ (share.js).
+// Stockpile's Worker: usage events on /api/event, share-link previews on /r/ (share.js), and
+// puzzle data on /api/day/ and /api/vault/ (puzzle.js).
 //
 // Usage events. The page sends small JSON beacons to /api/event on
 // stockpilegame.app (see CLAUDE.md). Each event becomes one row in Workers
@@ -7,6 +8,7 @@
 // typed (q, at most 40 characters). No cookies and no IP are kept, and only the
 // fields below are kept. Anything else is dropped.
 import { handle as share } from './share.js';
+import { handle as puzzle } from './puzzle.js';
 
 const TYPES = new Set(['start', 'round', 'guess', 'finish', 'share', 'again']);
 const ORIGIN = 'https://stockpilegame.app';
@@ -45,6 +47,7 @@ export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (url.pathname.startsWith('/r/')) return share(req, ctx);
+    if (url.pathname.startsWith('/api/day/') || url.pathname.startsWith('/api/vault/')) return puzzle(req, env);
     if (url.pathname !== '/api/event') return new Response('Not found', { status: 404 });
     if (req.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } });
     const origin = req.headers.get('Origin');
