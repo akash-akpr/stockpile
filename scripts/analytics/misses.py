@@ -2,14 +2,14 @@
 """Weekly miss report: guesses that didn't score, and what each one probably needs.
 
 Pulls `guess` events from Cloudflare (see worker/README.md) for the last few days and
-groups the misses by round and typed text, normalised like the page. Each one gets a hint
-from config/categories.json:
+groups the misses by round and typed text, normalised like the page. Each one gets an
+idea for a fix from config/categories.json. Nothing is changed: a person decides.
 
-  in-round now   the round accepts it today (fixed since it was typed)
-  elsewhere      a company's exact name in another round: add that company to this round?
-  no-stock       a no-stock brand: the page already says it isn't a US-listed stock
-  close to       a typo or short form of a name in the pool: an alias?
-  unknown        a new company, alias or no-stock brand, or not a fit
+  Already fixed            the round accepts it today
+  Add X to this round?     it's exactly a company's name in another round
+  Says not US-listed       a no-stock brand: the page already explains it
+  Alias for X?             a typo or short form of a name in the pool
+  New?                     a new company, alias or no-stock brand, or not a fit
 
 It also lists "Did you mean…?" offers the player didn't take (a wrong suggestion?).
 
@@ -86,26 +86,29 @@ def load_pool():
 
 def hint(cat, q, keys, owners, brands):
     if q in keys.get(cat, ()):  # letter rounds list no companies in config, so they never show this
-        return "in-round now"
+        return "Already fixed"
     if q in owners:
         tick = {}
         for c, t, n in sorted(owners[q], key=lambda o: len(o[2])):
             tick.setdefault(t, [n, set()])[1].add(c)
-        return "elsewhere: " + "; ".join(f"{n} ({t}) in {len(cs)} round{'s' if len(cs) > 1 else ''}: "
+        return "Add to this round? " + "; or ".join(f"{n} ({t}), in {len(cs)} round{'s' if len(cs) > 1 else ''}: "
                                          f"{', '.join(sorted(cs)[:3])}{'…' if len(cs) > 3 else ''}"
                                          for t, (n, cs) in tick.items())
     if q in brands:
-        return f"no-stock: {brands[q]}"
+        return f"Says not US-listed ({brands[q]})"
     if len(q) >= 4:
         # The page's own reach: a unique 4+ letter start, or 1 typo (2 from 9 letters; a swap is one).
         # 4-letter guesses get 1 typo here too, which the page doesn't allow: worth an alias.
         tol = 2 if len(q) >= 9 else 1
-        near = sorted(k for k in owners if len(k) >= 4 and (k.startswith(q) or lev(q, k) <= tol))
+        here = lambda k: any(c == cat for c, _, _ in owners[k])  # a name in this round first
+        ok = lambda k: len(k) >= 4 and (k.startswith(q) or lev(q, k) <= tol) and (len(q) >= 5 or here(k))
+        near = sorted((k for k in owners if ok(k)),
+                      key=lambda k: (not here(k), lev(q, k), k))
         if near:
-            o = sorted(owners[near[0]], key=lambda o: len(o[2]))[0]
+            o = sorted(owners[near[0]], key=lambda o: (o[0] != cat, len(o[2])))[0]
             more = f" (+{len(near) - 1} more)" if len(near) > 1 else ""
-            return f"close to: {near[0]!r} = {o[2]} ({o[1]}){more}"
-    return "unknown"
+            return f"Alias for {o[2]} ({o[1]})? Close to {near[0]!r}{more}"
+    return "New company, alias or no-stock brand? Or not a fit"
 
 
 def main():
@@ -145,13 +148,13 @@ def main():
            f"{len(guesses)} guesses, {sum(v['n'] for v in miss.values())} misses "
            f"({len(miss)} distinct), {junk} junk misses skipped. Private: holds what players typed.", ""]
     if miss:
-        out += ["## Misses", "", "| Players | Times | Round | Typed | Hint |", "| --: | --: | --- | --- | --- |"]
+        out += ["## Misses", "", "| Players | Times | Round | Typed | Idea |", "| --: | --: | --- | --- | --- |"]
         for (cat, q), v in order(miss):
             shown = max(v["typed"], key=v["typed"].get)
             out.append(f"| {len(v['players'])} | {v['n']} | {titles.get(cat, cat)} | {shown} | {hint(cat, q, keys, owners, brands)} |")
         out.append("")
     if declined:
-        out += ["## “Did you mean” not taken", "", "| Players | Times | Round | Typed | Offered |", "| --: | --: | --- | --- | --- |"]
+        out += ["## “Did you mean” not taken", "", "| Players | Times | Round | Typed | Offered (wrong suggestion? needs an alias?) |", "| --: | --: | --- | --- | --- |"]
         for (cat, q, tk), v in order(declined):
             out.append(f"| {len(v['players'])} | {v['n']} | {titles.get(cat, cat)} | {q} | {tk} |")
         out.append("")

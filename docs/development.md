@@ -143,13 +143,30 @@ outcomes, top misses (alias candidates), categories, a players table and the
 full guess log; click a player to filter the page to them.
 
 `make misses` writes `reports/analytics/misses-<date>.md`: the last 7 days'
-misses grouped by round and typed text, most players first, each with a hint
-(a company already in another round, a no-stock brand, close to a name in the
-pool, or unknown), plus "Did you mean" offers players didn't take. Work
-through it about once a week: add aliases, companies or no-stock brands for
-the misses that should have counted. It holds what players typed, so it stays
-git-ignored; the repo is public, so a fix's PR names only what it adds, never
-the report. Options: `make misses ARGS="--days 30"`.
+misses grouped by round and typed text, most players first, each with an idea
+for a fix (add a company that's already in another round, an alias for a
+close name, or "new?"), plus "Did you mean" offers players didn't take.
+Nothing is changed automatically: a person picks the fixes. The report holds
+what players typed, so it stays git-ignored; the repo is public, so a fix's
+PR names only what it adds, never the report. Options:
+`make misses ARGS="--days 30"`.
+
+### Weekly report
+
+`scripts/analytics/weekly.sh` runs `misses.py` and `dashboard.py --no-open`
+and posts a macOS notification. A LaunchAgent on the maintainer's Mac runs it
+from the main checkout every Monday at 9:07, logging to
+`reports/analytics/weekly.log`:
+
+```sh
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/app.stockpilegame.weekly.plist  # turn on
+launchctl kickstart gui/$(id -u)/app.stockpilegame.weekly                             # run now
+launchctl bootout gui/$(id -u)/app.stockpilegame.weekly                               # turn off
+```
+
+The plist runs `/bin/sh <checkout>/scripts/analytics/weekly.sh` with
+`StartCalendarInterval` Weekday 1, Hour 9, Minute 7. It needs the credentials
+in `~/.config/stockpile/cf.env`, which stay on that machine.
 
 It needs `CF_ACCOUNT_ID` and `CF_API_TOKEN` (Account Analytics: Read; Zone
 Analytics: Read adds traffic) in the environment or in
