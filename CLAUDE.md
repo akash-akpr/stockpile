@@ -40,7 +40,8 @@ through PRs.
 - The page stays one self-contained HTML file: no external scripts, fonts,
   trackers or third-party requests. Two exceptions, both to our own origin.
   First, puzzle data: the public page (dist/index.html) carries no answers
-  (only periods, name hashes and why each no-stock brand has no stock)
+  (only periods, name hashes and why each no-stock brand has no
+  stock: user decision 2026-12-22, they aren't answers)
   and fetches each run's rounds with `fetch` from `/api/day/<date>` and
   `/api/vault/<period>` on our Worker (user decision 2026-12-20; if that
   fails it says so and nothing else happens). dist/dev.html and

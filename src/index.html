@@ -423,7 +423,7 @@ function near(q,K,N){
 // Relisted tickers (it[4]) have price history that starts after the company was first public, so the first day says nothing.
 function goneMsg(it,p){const f=it[4]?'':it[3];
   if(f&&f>p.end)return `${it[1]} wasn't public yet in ${p.yin}, so it can't count this round`;
-  if(f&&f>=p.start)return `${it[1]} only went public partway through ${p.yin}, so it can't count this round`;
+  if(f&&f>=p.start)return `${it[1]} wasn't trading at the end of ${p.yin}, so it can't count this round`;
   return `We don't have prices for ${it[1]} over ${p.yin}, so it can't count this round`}
 
 // Size the big type to the part of the screen you can see, so the on-screen
