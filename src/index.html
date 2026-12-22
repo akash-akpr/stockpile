@@ -355,7 +355,7 @@ async function load(){if(FULL){begin();return}
 // y names the period on its own ("2023", "Last 12 months"); yin names it inside a sentence ("the last 12 months").
 // cut(): categories SET cut to period k, the same shape the Worker serves (scripts/build_keys.py).
 function cut(set,k){return set.map(n=>{const p=RAW[n];return {id:p.id||String(n),q:p.q,icon:p.icon,rule:p.rule||'',letter:p.letter||'',group:p.group||'',
-    items:p.items.filter(it=>it[3][k]).map(it=>[it[0],it[1],it[2],it[3][k][0],it[3][k][1],it[4],(DATA.paths&&DATA.paths[it[0]]||{})[k]]),
+    items:p.items.filter(it=>it[3][k]).map(it=>[it[0],it[1],it[2],it[3][k][0],it[3][k][1],it[4],(DATA.paths&&DATA.paths[it[0]]||{})[k],...it[3][k].slice(2)]),
     gone:p.items.filter(it=>!it[3][k]).map(it=>[it[0],it[1],it[2],it[5]||'',it[6]||0]),
     no_stock:p.no_stock||[]}})}
 function setPeriod(k){setRounds(cut(SET,k),k)}
@@ -411,6 +411,7 @@ function near(q,K,N){
   if(q.length>=5){const tol=q.length>=9?2:1;let best=-1,bd=9;K.forEach((ks,j)=>ks.forEach(k=>{if(k.length<4)return;const d=lev(q,k);if(d<bd){bd=d;best=j}}));if(bd<=tol)return {i:best,ask:1};
     let nb=-1,nd=9;N.forEach((k,j)=>{if(k.length<4)return;const d=lev(q,k);if(d<nd){nd=d;nb=j}});if(nd<=tol)return {ns:nb}}
   return null}
+// Why a company in the category doesn't count: it wasn't trading at the end of the period.
 // Relisted tickers (it[4]) have price history that starts after the company was first public, so the first day says nothing.
 function goneMsg(it,p){const f=it[4]?'':it[3];
   if(f&&f>p.end)return `${it[1]} wasn't public yet in ${p.yin}, so it can't count this round`;
@@ -438,8 +439,9 @@ const ABC='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_';
 function spark(it){const p=it[6];if(!p)return '';const [lo,hi,s]=p,v=[...s].map(c=>lo+(hi-lo)*ABC.indexOf(c)/63);
   v[0]=1;v[v.length-1]=1+it[3];const a=Math.min(.9,...v),b=Math.max(1.1,...v),X=i=>+(i/(v.length-1)*100).toFixed(1),Y=x=>+(3+(b-x)/(b-a)*30).toFixed(1),n=v.length-1;
   return `<svg class="spark" viewBox="0 0 100 36" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="100" y1="${Y(1)}" y2="${Y(1)}"/><polyline points="${v.map((x,i)=>X(i)+','+Y(x)).join(' ')}"/><line class="end" x1="${X(n)}" x2="${X(n)}" y1="${Y(v[n])}" y2="${Y(v[n])}"/></svg>`}
+// it[7]: the day a stock that started trading partway through the period is measured from.
 // x3: a 3x pick that paid, marked with a glow on a guess as it lands and on your own picks on the boards.
-const row=(it,v,mine,y,sp,x3=it[4]===3&&Math.round(v)>0&&(sp||mine))=>(sp=sp&&it[6],`<div class="row${mine?' mine':''}${sp?' sp tr':''}${x3?' x3':''}">${mine?'<span class="vh">Your pick: </span>':''}<span class="tk">${esc(it[0])}</span><span>${nm(it)}<small>${chg(it[3])}${y?' in '+esc(y):''}${it[5]?' · stretch':''}</small></span>${sp?spark(it):''}<em class="${Math.round(v)>=0?'w':'l'}">${sfmt(v)}</em></div>`);
+const row=(it,v,mine,y,sp,x3=it[4]===3&&Math.round(v)>0&&(sp||mine))=>(sp=sp&&it[6],`<div class="row${mine?' mine':''}${sp?' sp tr':''}${x3?' x3':''}">${mine?'<span class="vh">Your pick: </span>':''}<span class="tk">${esc(it[0])}</span><span>${nm(it)}<small>${chg(it[3])}${it[7]?' since '+esc(dfmt(it[7])):y?' in '+esc(y):''}${it[5]?' · stretch':''}</small></span>${sp?spark(it):''}<em class="${Math.round(v)>=0?'w':'l'}">${sfmt(v)}</em></div>`);
 // The Daily's date line: the dates of today's fetched rounds once they're in, else the page's own.
 function dayLine(){const d=(DAYR[DAY]&&DAYR[DAY].period)||DAILY;return `Today's set · ${esc(DAY)}<br>Returns ${esc(dfmt(d.start))} – ${esc(dfmt(d.end))}`}
 const dfmt=s=>new Date(s+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});

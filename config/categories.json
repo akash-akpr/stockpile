@@ -858,8 +858,6 @@
   "rule": "An app or online service people use on their phone.",
   "no_stock": [
    "TikTok",
-   "X",
-   "Twitter",
    "ChatGPT",
    "Shein",
    "Telegram",
@@ -1149,6 +1147,24 @@
     "name": "Life360",
     "aliases": [
      "life360"
+    ]
+   },
+   {
+    "ticker": "SPCX",
+    "name": "X / Twitter (SpaceX)",
+    "aliases": [
+     "spacex",
+     "space x",
+     "starlink",
+     "starship",
+     "falcon 9",
+     "x",
+     "twitter",
+     "x twitter",
+     "tweet",
+     "xai",
+     "x ai",
+     "grok"
     ]
    }
   ]
@@ -1491,7 +1507,6 @@
    "Patreon",
    "HelloFresh",
    "Canva",
-   "Claude",
    "Midjourney"
   ],
   "companies": [
@@ -1855,6 +1870,16 @@
     "name": "Nintendo Switch Online (Nintendo)",
     "aliases": [
      "nintendo"
+    ]
+   },
+   {
+    "ticker": "ANT",
+    "name": "Claude (Anthropic)",
+    "aliases": [
+     "anthropic",
+     "claude",
+     "claude code",
+     "claude ai"
     ]
    }
   ]
@@ -3167,10 +3192,6 @@
   "no_stock": [
    "OpenAI",
    "ChatGPT",
-   "Anthropic",
-   "xAI",
-   "Claude",
-   "Grok",
    "Perplexity",
    "Mistral",
    "Databricks",
@@ -3525,6 +3546,39 @@
     "aliases": [
      "hynix"
     ]
+   },
+   {
+    "ticker": "SPCX",
+    "name": "Grok (SpaceX)",
+    "aliases": [
+     "spacex",
+     "space x",
+     "starlink",
+     "starship",
+     "falcon 9",
+     "x",
+     "twitter",
+     "x twitter",
+     "tweet",
+     "xai",
+     "x ai",
+     "grok"
+    ]
+   },
+   {
+    "ticker": "ANT",
+    "name": "Claude (Anthropic)",
+    "aliases": [
+     "anthropic",
+     "claude",
+     "claude code",
+     "claude ai"
+    ]
+   },
+   {
+    "ticker": "CBRS",
+    "name": "Cerebras",
+    "aliases": []
    }
   ]
  },
@@ -4967,7 +5021,8 @@
     "name": "Dave",
     "aliases": [
      "dave"
-    ]
+    ],
+    "listed": "2022-01-06"
    },
    {
     "ticker": "FCNCA",
@@ -4999,7 +5054,6 @@
    "Adyen",
    "Bilt",
    "Revolut",
-   "Wise",
    "MoneyGram"
   ],
   "companies": [
@@ -5220,6 +5274,14 @@
     "aliases": [
      "samsung"
     ]
+   },
+   {
+    "ticker": "WSE",
+    "name": "Wise",
+    "aliases": [
+     "transferwise"
+    ],
+    "relisted": true
    }
   ]
  },
@@ -6843,8 +6905,6 @@
    "Sierra Space",
    "Relativity Space",
    "Axiom Space",
-   "SpaceX",
-   "Starlink",
    "NASA",
    "United Launch Alliance",
    "ULA"
@@ -6998,6 +7058,23 @@
      "amazon leo"
     ],
     "stretch": true
+   },
+   {
+    "ticker": "SPCX",
+    "name": "SpaceX",
+    "aliases": [
+     "space x",
+     "starlink",
+     "starship",
+     "falcon 9",
+     "x",
+     "twitter",
+     "x twitter",
+     "tweet",
+     "xai",
+     "x ai",
+     "grok"
+    ]
    }
   ],
   "group": "hard"
@@ -7922,7 +7999,6 @@
   "no_stock": [
    "TerraPower",
    "Kairos Power",
-   "X-energy",
    "Commonwealth Fusion",
    "Helion",
    "TVA",
@@ -8099,6 +8175,14 @@
      "nextera"
     ],
     "stretch": true
+   },
+   {
+    "ticker": "XE",
+    "name": "X-energy",
+    "aliases": [
+     "x energy",
+     "xenergy"
+    ]
    }
   ],
   "group": "hard"
@@ -8427,7 +8511,6 @@
    "Cox",
    "Mediacom",
    "Ting",
-   "Starlink",
    "DirecTV",
    "Consumer Cellular",
    "Astound",
@@ -8608,6 +8691,24 @@
     "name": "TDS",
     "aliases": [
      "tds"
+    ]
+   },
+   {
+    "ticker": "SPCX",
+    "name": "Starlink (SpaceX)",
+    "aliases": [
+     "spacex",
+     "space x",
+     "starlink",
+     "starship",
+     "falcon 9",
+     "x",
+     "twitter",
+     "x twitter",
+     "tweet",
+     "xai",
+     "x ai",
+     "grok"
     ]
    }
   ]
@@ -9774,7 +9875,8 @@
     "name": "Grove Collaborative",
     "aliases": [
      "grove"
-    ]
+    ],
+    "listed": "2022-06-17"
    },
    {
     "ticker": "RKT.L",
@@ -11649,7 +11751,8 @@
      "bowlero",
      "lucky strike"
     ],
-    "stretch": true
+    "stretch": true,
+    "listed": "2021-12-16"
    },
    {
     "ticker": "MNST",
@@ -11700,7 +11803,8 @@
     "name": "Beachbody",
     "aliases": [
      "beachbody"
-    ]
+    ],
+    "listed": "2021-06-28"
    }
   ]
  },
@@ -12217,7 +12321,8 @@
      "bowlero",
      "lucky strike",
      "ami bowling"
-    ]
+    ],
+    "listed": "2021-12-16"
    },
    {
     "ticker": "PLAY",
@@ -12575,7 +12680,8 @@
     "name": "Reservoir Media",
     "aliases": [
      "reservoir"
-    ]
+    ],
+    "listed": "2021-07-29"
    },
    {
     "ticker": "SONO",
@@ -12796,7 +12902,8 @@
     "aliases": [
      "buzzfeed",
      "huffpost"
-    ]
+    ],
+    "listed": "2021-12-06"
    }
   ]
  },
@@ -12807,8 +12914,6 @@
   "rule": "A social network, messaging app, video platform or dating app.",
   "no_stock": [
    "TikTok",
-   "X",
-   "Twitter",
    "Discord",
    "Bluesky",
    "Telegram",
@@ -12945,7 +13050,8 @@
     "name": "Rumble",
     "aliases": [
      "rumble"
-    ]
+    ],
+    "listed": "2022-09-19"
    },
    {
     "ticker": "BILI",
@@ -12967,6 +13073,24 @@
     "name": "WeChat (Tencent)",
     "aliases": [
      "tencent"
+    ]
+   },
+   {
+    "ticker": "SPCX",
+    "name": "X / Twitter (SpaceX)",
+    "aliases": [
+     "spacex",
+     "space x",
+     "starlink",
+     "starship",
+     "falcon 9",
+     "x",
+     "twitter",
+     "x twitter",
+     "tweet",
+     "xai",
+     "x ai",
+     "grok"
     ]
    }
   ],
@@ -13445,7 +13569,6 @@
   "icon": "🔌",
   "rule": "A company that designs or makes computer chips, memory or the machines that build chips.",
   "no_stock": [
-   "Cerebras",
    "Kioxia",
    "Renesas",
    "MediaTek",
@@ -13727,6 +13850,11 @@
    {
     "ticker": "IFX.DE",
     "name": "Infineon",
+    "aliases": []
+   },
+   {
+    "ticker": "CBRS",
+    "name": "Cerebras",
     "aliases": []
    }
   ],
@@ -14084,7 +14212,8 @@
     "name": "Bitdeer",
     "aliases": [
      "bitdeer"
-    ]
+    ],
+    "listed": "2023-04-14"
    },
    {
     "ticker": "BTBT",
@@ -14127,7 +14256,8 @@
     "aliases": [
      "twenty one",
      "21"
-    ]
+    ],
+    "listed": "2025-12-09"
    },
    {
     "ticker": "DJT",
@@ -14550,7 +14680,8 @@
    {
     "ticker": "HIPO",
     "name": "Hippo",
-    "aliases": []
+    "aliases": [],
+    "listed": "2021-08-03"
    },
    {
     "ticker": "MET",
@@ -19501,8 +19632,7 @@
    "OpenAI",
    "Databricks",
    "Shein",
-   "Canva",
-   "Anthropic"
+   "Canva"
   ],
   "companies": [
    {
@@ -20220,7 +20350,8 @@
     "name": "Hippo (2021)",
     "aliases": [
      "hippo"
-    ]
+    ],
+    "listed": "2021-08-03"
    },
    {
     "ticker": "CLOV",
@@ -20384,7 +20515,8 @@
     "aliases": [
      "lucky strike",
      "bowlero"
-    ]
+    ],
+    "listed": "2021-12-16"
    },
    {
     "ticker": "GFS",
@@ -20601,6 +20733,45 @@
     "aliases": [
      "magnum",
      "magnum ice cream"
+    ]
+   },
+   {
+    "ticker": "SPCX",
+    "name": "SpaceX",
+    "aliases": [
+     "space x",
+     "starlink",
+     "starship",
+     "falcon 9",
+     "x",
+     "twitter",
+     "x twitter",
+     "tweet",
+     "xai",
+     "x ai",
+     "grok"
+    ]
+   },
+   {
+    "ticker": "ANT",
+    "name": "Anthropic",
+    "aliases": [
+     "claude",
+     "claude code",
+     "claude ai"
+    ]
+   },
+   {
+    "ticker": "CBRS",
+    "name": "Cerebras",
+    "aliases": []
+   },
+   {
+    "ticker": "XE",
+    "name": "X-energy",
+    "aliases": [
+     "x energy",
+     "xenergy"
     ]
    }
   ],
@@ -21073,7 +21244,8 @@
     "name": "Lucky Strike Entertainment",
     "aliases": [
      "bowlero"
-    ]
+    ],
+    "listed": "2021-12-16"
    },
    {
     "ticker": "MASS",
@@ -21916,8 +22088,6 @@
    "Mack Trucks",
    "Vineyard Vines",
    "Kellogg's",
-   "Twitter",
-   "X",
    "Panda Express",
    "Hooters",
    "Red Lobster",
@@ -22254,6 +22424,25 @@
      "becle",
      "cuervo"
     ]
+   },
+   {
+    "ticker": "SPCX",
+    "name": "Twitter (old bird logo, SpaceX)",
+    "aliases": [
+     "spacex",
+     "space x",
+     "starlink",
+     "starship",
+     "falcon 9",
+     "x",
+     "twitter",
+     "x twitter",
+     "tweet",
+     "xai",
+     "x ai",
+     "grok"
+    ],
+    "stretch": true
    }
   ]
  },
@@ -26778,7 +26967,8 @@
     "aliases": [
      "beachbody",
      "p90x"
-    ]
+    ],
+    "listed": "2021-06-28"
    },
    {
     "ticker": "MDLZ",
@@ -27144,7 +27334,6 @@
    "Supabase",
    "Namecheap",
    "Squarespace",
-   "Starlink",
    "Mozilla",
    "Linux",
    "ICANN",
@@ -27396,6 +27585,24 @@
      "supermicro",
      "super micro"
     ]
+   },
+   {
+    "ticker": "SPCX",
+    "name": "Starlink (SpaceX)",
+    "aliases": [
+     "spacex",
+     "space x",
+     "starlink",
+     "starship",
+     "falcon 9",
+     "x",
+     "twitter",
+     "x twitter",
+     "tweet",
+     "xai",
+     "x ai",
+     "grok"
+    ]
    }
   ],
   "group": "hard"
@@ -27412,8 +27619,7 @@
    "Mediaocean",
    "Nielsen",
    "Kantar",
-   "TikTok",
-   "X"
+   "TikTok"
   ],
   "companies": [
    {
@@ -27619,6 +27825,24 @@
     "name": "Cardlytics",
     "aliases": [
      "cardlytics"
+    ]
+   },
+   {
+    "ticker": "SPCX",
+    "name": "X / Twitter (SpaceX)",
+    "aliases": [
+     "spacex",
+     "space x",
+     "starlink",
+     "starship",
+     "falcon 9",
+     "x",
+     "twitter",
+     "x twitter",
+     "tweet",
+     "xai",
+     "x ai",
+     "grok"
     ]
    }
   ],

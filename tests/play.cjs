@@ -345,6 +345,18 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
   const st=await p.$$eval('#chips .row',r=>r.map(x=>[getComputedStyle(x.querySelector('svg.spark')).clipPath,getComputedStyle(x.querySelector('em')).opacity]));
   ok('reduced motion: price lines and amounts shown finished',st.length>0&&st.every(([cp,o])=>cp==='none'&&o==='1'),JSON.stringify(st));
   await c.close()}
+ // A stock that started trading partway through a period counts, from its first trading day, and says so;
+ // in a period that ended before it was public it doesn't. Checked on the dev page and in the Worker's files.
+ {const p=await (await b.newContext({viewport:{width:375,height:800}})).newPage();await p.goto(URL.replace(/[^/]*$/,'')+'dev.html');
+  const r=await p.evaluate(()=>{const ids=DATA.periods.map(x=>x.id),out={};
+   for(const k of ids){let n=-1,it;RAW.some((c,j)=>(it=c.items.find(i=>i[3][k]&&i[3][k][2]))&&(n=j,true));if(n<0)continue;
+    const per=DATA.periods.find(x=>x.id===k),since=it[3][k][2];out[k]={name:it[1],since,inside:since>=per.start&&since<=per.end,...devPlay(n,k,it[1])}}
+   let e;RAW.some((c,j)=>c.items.some(i=>{const k=ids.find(k=>!i[3][k]&&!i[6]&&i[5]>DATA.periods.find(x=>x.id===k).end);return k&&(e={name:i[1],...devPlay(j,k,i[1])})}));
+   return {out,e}});
+  const v=Object.entries(r.out);
+  ok('partway listing: counts and shows its first trading day',v.length>0&&v.every(([,o])=>o.inside&&o.chip.includes('since '+new Date(o.since+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}))),JSON.stringify(r.out));
+  ok('partway listing: not public by the period end, so no score',!r.e||(!r.e.chip&&/wasn't public yet/.test(r.e.msg)),JSON.stringify(r.e));
+  await p.screenshot({path:SHOTS+'/partway.png'});await p.context().close()}
  // The public page carries no answers, and its name hashes match the full key.
  {const c=await b.newContext();const p=await c.newPage();await p.goto(URL);
   const pub=await p.evaluate(()=>({keys:Object.keys(DATA).sort().join(),pool:DATA.pool,gen:DATA.gen}));

@@ -11,9 +11,11 @@ once that date has started somewhere on Earth, and deals Vault rounds itself.
 
 A round is what the page plays, already cut to one period:
   {"id", "q", "icon", "rule", "letter", "group",
-   "items": [[ticker, name, aliases, return, leverage, stretch, path]],   priced in the period
-   "gone":  [[ticker, name, aliases, first trading day, relisted]],       no prices in the period
+   "items": [[ticker, name, aliases, return, leverage, stretch, path, since]],   counts in the period
+   "gone":  [[ticker, name, aliases, first trading day, relisted]],       doesn't count in the period
    "no_stock": [brand, ...]}
+since (only on a stock that started trading partway through the period) is the day its return
+is measured from; the page shows it.
 A day file is {"day", "period", "rounds"}; a Vault index is {"period", "cats"}. Vault is split
 per category so the Worker reads a small index and only the ROUNDS categories it deals.
 Output is deterministic: the same prompts.json gives byte-identical files.
@@ -34,7 +36,7 @@ def round_for(p, k, paths):
     """Category p cut to period id k (mirrors setPeriod() in src/index.html)."""
     return {"id": p["id"], "q": p["q"], "icon": p["icon"], "rule": p.get("rule", ""), "letter": p.get("letter", ""),
             "group": p.get("group", ""),
-            "items": [[it[0], it[1], it[2], it[3][k][0], it[3][k][1], it[4], paths.get(it[0], {}).get(k)]
+            "items": [[it[0], it[1], it[2], it[3][k][0], it[3][k][1], it[4], paths.get(it[0], {}).get(k), *it[3][k][2:]]
                       for it in p["items"] if k in it[3]],
             "gone": [[it[0], it[1], it[2], it[5] or "", it[6] or 0] for it in p["items"] if k not in it[3]],
             "no_stock": p.get("no_stock", [])}
