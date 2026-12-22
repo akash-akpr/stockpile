@@ -110,6 +110,17 @@ def main():
         for b in c.get("no_stock", []):
             if norm(b) in everywhere and norm(b) not in HOMONYMS:
                 fails.append(f"{c['id']}: no_stock '{b}' is a listed company elsewhere ({', '.join(sorted(everywhere[norm(b)])[:3])})")
+    # Every no-stock brand has a one-line reason, and every reason a brand.
+    notes = json.loads((ROOT / "config/no_stock_notes.json").read_text())
+    brands = {b for c in cats for b in c.get("no_stock", [])}
+    for b in sorted({norm(b): b for b in brands}.items()):
+        if b[0] not in {norm(n) for n in notes}:
+            fails.append(f"no_stock '{b[1]}' has no reason in config/no_stock_notes.json")
+    for b, t in notes.items():
+        if norm(b) not in {norm(x) for x in brands}:
+            fails.append(f"no_stock_notes: '{b}' isn't a no_stock brand in any category")
+        if not t.startswith((f"{b} ", f"The {b} ")) or len(t) > 80 or t.endswith("."):
+            fails.append(f"no_stock_notes: '{b}' must start with the brand, fit in 80 characters and not end in a full stop: {t}")
     for c in cats:
         owner, seen = {}, set()
         for b in c.get("no_stock", []):

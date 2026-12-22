@@ -103,6 +103,9 @@ input.bad{animation:shake .25s var(--out)}
 .sum b{display:inline-block;font:800 clamp(52px,15vw,80px)/.9 var(--cond);font-variant-numeric:tabular-nums}
 .board{max-height:48vh;overflow:auto;margin:0 -16px 22px -18px;padding:6px 16px 4px 18px}
 .note{font-size:14px;font-weight:500;margin:0 0 12px}
+.noh{font-size:22px;margin:0 0 8px}
+.nos{list-style:none;margin:0 0 22px;padding:0;font-size:15px;font-weight:500}
+.nos li{padding:4px 0}
 #lerr{margin:10px 0 0}
 .big:focus{outline:none}
 /* end */
@@ -268,7 +271,7 @@ const roundTot=k=>(S.amt[k]||[]).reduce((a,v)=>a+v,0);
 const skipped=k=>S.broke>=0&&k>S.broke;
 const brokeTxt=()=>S.broke>=0?`Out of money in round ${S.broke+1} of ${PROMPTS.length}`:'';
 // at[k][j]: seconds into round k when pick j was made (for the money graph).
-const fresh=()=>({i:0,bank:START,picks:[],amt:[],at:[],broke:-1,phase:'intro'});
+const fresh=()=>({i:0,bank:START,picks:[],amt:[],at:[],no:[],broke:-1,phase:'intro'});
 let S=fresh(),timer=null,left=SECS,shown=START,raf=null,tickT=null;
 // Sound: short synthesized tones, no audio files. Off switch is remembered.
 let AC=null,SND=true;try{SND=localStorage.getItem('hr_sound')!=='off'}catch(e){}
@@ -382,6 +385,11 @@ function owners(q){if(FULL){const o=poolKeys().get(q);return o?{has:t=>o.has(t),
   const H=PH||(PH=new Set((DATA.pool||'').split(' ')));
   return H.has(hash(q).toString(36))?{has:t=>!!t&&H.has(hash(q+'|'+t).toString(36)),nb:H.has(hash(q+'|').toString(36))}:null}
 // Every no-stock brand in the pool, by its normalised name, as players see it ("Nordstrom"). FULL builds only.
+// Why each no-stock brand has no stock: DATA.notes is {"rest of the sentence": "Brand|*Brand"} (* puts "The" in front).
+const NOTES=new Map();for(const [t,bs] of Object.entries(DATA.notes||{}))bs.split('|').forEach(b=>{const n=b.replace('*','');NOTES.set(norm(n),(b[0]==='*'?'The ':'')+n+' '+t)});
+// The line a player sees for one. In a year before a stock went away, it says why it still doesn't count.
+function noStock(name,p){const t=NOTES.get(norm(name));if(!t)return `${name} isn't a stock in the game, so it can't count`;
+  const y=/ (?:until|private in) (\d{4})/.exec(t);return y&&p.end.slice(0,4)<=y[1]?`${t}. Only stocks that still trade today count`:t}
 let POOLNS=null;const poolNS=()=>POOLNS||(POOLNS=(()=>{const m=new Map();RAW.forEach(p=>(p.no_stock||[]).forEach(b=>{const k=norm(b);if(k&&!m.has(k))m.set(k,b)}));return m})());
 // Matching is scoped to the current round: its companies (KEYS[S.i], tickers TICK[S.i]) and no-stock brands (NOSTOCK[S.i]).
 // Returns {i} for a company (i >= items.length means no prices this period), {i, ask:1} for a near miss to confirm
@@ -447,7 +455,7 @@ function dayLine(){const d=(DAYR[DAY]&&DAYR[DAY].period)||DAILY;return `Today's 
 const dfmt=s=>new Date(s+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
 const radios=(id,lab,opts,cur)=>`<div class="per" id="${id}" role="radiogroup" aria-label="${lab}">${opts.map(([k,t])=>`<button role="radio" aria-checked="${k===cur}" data-k="${k}" class="${k===cur?'on':''}">${esc(t)}</button>`).join('')}</div>`;
 function intro(){
-  scene(HOME);DAY=today();const V=MODE==='vault';
+  scene(HOME);DAY=today();here('intro');const V=MODE==='vault';
   $('stage').innerHTML=`<div class="intro"><div class="split"><div><h2>5 rounds.<br>30 seconds.</h2>
   <p class="tag">Name stocks fast. Get paid in real returns.</p></div>
   <div>${VAULT.length?radios('modes','Mode',[['daily','Daily'],['vault','Vault']],MODE):''}
@@ -474,10 +482,11 @@ function intro(){
     if(turn!==TURN)return;
     S=fresh();S.phase='play';GAME=LIVE?rid():'';ev('start',{d7:d7()});play()};}
 
-function play(){
-  const p=PROMPTS[S.i];S.picks[S.i]=S.picks[S.i]||[];S.amt[S.i]=S.amt[S.i]||[];S.at[S.i]=S.at[S.i]||[];left=SECS;scene(COL[S.i%COL.length]);
+// el: seconds already gone, when a refresh resumes this round (see resume()).
+function play(el=0){
+  const p=PROMPTS[S.i];S.picks[S.i]=S.picks[S.i]||[];S.amt[S.i]=S.amt[S.i]||[];S.at[S.i]=S.at[S.i]||[];left=SECS-el;scene(COL[S.i%COL.length]);
   $('stage').innerHTML=`<div class="play split"><div class="side"><p class="k">Round ${S.i+1} of ${PROMPTS.length} · ${MODE==='vault'?'Vault ':''}${esc(p.y)}</p>
-   <div class="qh"><p class="secs"><span id="secs">${SECS}</span><span class="vh"> seconds left</span></p>
+   <div class="qh"><p class="secs"><span id="secs">${Math.ceil(left)}</span><span class="vh"> seconds left</span></p>
    <h2 class="q">${esc(p.q)}</h2></div>
    ${p.rule?`<p class="rule">${esc(p.rule)}</p>`:''}</div>
    <div><div class="clock"><i id="bar"></i></div>
@@ -486,7 +495,7 @@ function play(){
    <div class="chips" id="chips"></div></div></div>`;
   $('q').focus();
   $('f').onsubmit=e=>{e.preventDefault();submit()};
-  const t0=performance.now();clearInterval(timer);
+  const t0=performance.now()-el*1000;T0=Date.now()-el*1000;clearInterval(timer);here('play');
   timer=setInterval(()=>{left=Math.max(0,SECS-(performance.now()-t0)/1000);const lo=left<6;$('bar').style.transform=`scaleX(${left/SECS})`;$('secs').parentNode.className='secs'+(lo?' low':'');$('secs').textContent=Math.ceil(left);if(left<=0){clearInterval(timer);roundEnd()}},100);
 }
 function submit(){
@@ -499,7 +508,7 @@ function submit(){
   // Letter rounds: what you type has to start with the letter, so a ticker like PEP can't score in "Starts with C".
   if(P.letter&&!norm(raw).startsWith(P.letter.toLowerCase()))return gev('letter',raw),bad(`This round it has to start with ${P.letter}`);
   if(!r)return gev('miss',raw),bad(`“${raw.trim().slice(0,30)}” isn't on our list for this round`);
-  if(r.ns!==undefined||r.nb)return gev('nostock',raw),info(`${r.nb||P.no_stock[r.ns]} isn't a stock in the game, so it can't count`);
+  if(r.ns!==undefined||r.nb){const t=noStock(r.nb||P.no_stock[r.ns],P),l=S.no[S.i]=S.no[S.i]||[];if(!l.includes(t)){l.push(t);here('play')}return gev('nostock',raw),info(t)}
   const i=r.i;if(i>=P.items.length)return gev('gone',raw),info(goneMsg(P.gone[i-P.items.length],P));
   const it=P.items[i];
   if(S.picks[S.i].includes(i))return gev('dup',raw,it[0]),bad(`You already have ${it[1]}`);
@@ -517,6 +526,7 @@ function take(i){
   document.querySelectorAll('#chips .tr').forEach(e=>e.classList.remove('tr'));clearTimeout(tickT);tickT=setTimeout(tick,CALM.matches?0:440);if(S.bank>0)sfx(it[4]===3&&Math.round(g)>0?'triple':g>=STAKE?'big':g>=0?'gain':'loss');
   $('chips').insertAdjacentHTML('afterbegin',row(it,g,false,PROMPTS[S.i].yin,true));
   if(S.bank<=0)broke();
+  here('play');
 }
 // Out of money: stop the clock, say so, then go straight to the results.
 function broke(){
@@ -525,10 +535,11 @@ function broke(){
   $('msg').textContent="You're out of money. This run is over.";
   setTimeout(()=>{if(S.phase==='end'&&S.broke>=0)end()},1600);
 }
-function roundEnd(){ASK=null;
-  const p=PROMPTS[S.i],mine=S.picks[S.i],g=roundTot(S.i);
+// back: a refresh reopening this screen (the round event was already sent).
+function roundEnd(back){ASK=null;
+  const p=PROMPTS[S.i],mine=S.picks[S.i],g=roundTot(S.i),no=S.no[S.i]||[];
   const last=S.i===PROMPTS.length-1;
-  ev('round',{r:S.i+1,cat:p.id,n:mine.length,g:Math.round(g)});
+  if(!back)ev('round',{r:S.i+1,cat:p.id,n:mine.length,g:Math.round(g)});
   const board=p.items.map((it,i)=>[it,i,pnl(it)]).sort((a,b)=>b[2]-a[2]);
   $('stage').innerHTML=`<div class="split"><div class="side"><p class="k">Round ${S.i+1} of ${PROMPTS.length} · ${esc(p.y)} · time's up</p>
    <h2 style="margin-top:10px">${esc(p.q)}</h2>
@@ -536,8 +547,8 @@ function roundEnd(){ASK=null;
    <button class="p nxd" id="nx">${last?'See your result':'Next round →'}</button></div>
    <div><h3>Every answer, best to worst</h3>
    <p class="note">A bar on the left marks your picks. <span class="lev l3">3×</span> marks the deep cuts.</p>
-   <div class="board" tabindex="0" role="region" aria-label="Every answer">${board.map(([it,i,v])=>row(it,v,mine.includes(i))).join('')}</div></div></div>`;
-  $('nx').onclick=()=>{if(last){S.phase='end';end()}else{S.i++;play()}};$('nx').focus();
+   <div class="board" tabindex="0" role="region" aria-label="Every answer">${board.map(([it,i,v])=>row(it,v,mine.includes(i))).join('')}</div>${no.length?`<h3 class="noh">Why these didn't count</h3><ul class="nos">${no.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}</div></div>`;
+  $('nx').onclick=()=>{if(last){S.phase='end';end()}else{S.i++;play()}};$('nx').focus();here('round');
 }
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const W={1:8,2:3,3:1};
@@ -649,8 +660,30 @@ async function loadRun(){try{const o=JSON.parse(localStorage.getItem(SAVE)||'nul
   const picks=o.picks.map((p,k)=>(Array.isArray(p)?p:[]).map(t=>PROMPTS[k].items.findIndex(it=>it[0]===t)));
   if(picks.some((p,k)=>p.includes(-1)||p.length!==(o.amt[k]||[]).length))return false;
   S={...fresh(),i:o.broke>=0?o.broke:PROMPTS.length-1,bank:o.bank,broke:o.broke,picks,amt:o.amt,at:o.at,phase:'end'};return true}catch(e){if(e&&e.net)throw e;return false}}
+// The screen this tab is on, so a refresh comes back to it. sessionStorage: this tab only, never sent anywhere.
+// Opening the game afresh (a link, a new tab) still starts at the Daily. T0: when the current round's clock started.
+const HERE='hr_here';let T0=0;
+function here(at){try{sessionStorage.setItem(HERE,JSON.stringify({at,mode:MODE,vper:VPER,...(at==='intro'?{}:{seed:VSEED,day:DAY,per:PER,gm:GAME,t0:T0,s:S,rounds:PROMPTS})}))}
+  catch(e){try{sessionStorage.removeItem(HERE)}catch(e){}}}
+// After a refresh: redraw that screen and return true; false means start as usual. Rounds come from the save, so
+// nothing is fetched and a Vault run keeps its categories. A round's clock keeps running while the page reloads.
+// The Daily's result is left to the usual start (hr_daily), as is a Daily run from another day.
+function resume(){try{const n=performance.getEntriesByType('navigation')[0];if(!n||!['reload','back_forward'].includes(n.type))return false;
+  const o=JSON.parse(sessionStorage.getItem(HERE)||'null'),V=!!o&&o.mode==='vault';
+  if(!o||(V?!VAULT.some(p=>p.id===o.vper):o.at!=='intro'&&(o.day!==today()||o.at==='end')))return false;
+  MODE=V?'vault':'daily';if(V)VPER=o.vper;
+  if(o.at==='intro'){intro();return true}
+  VSEED=o.seed;DAY=o.day;GAME=o.gm;const p=o.rounds[0];setRounds(o.rounds,o.per,{id:o.per,start:p.start,end:p.end,phrase:p.yin});
+  S={...fresh(),...o.s};shown=S.bank;$('bank').textContent=fmt(S.bank);
+  const el=Math.max(0,(Date.now()-o.t0)/1000);
+  // Refreshed in the moment between going broke and the result: finish the run properly.
+  if(o.at==='end'||S.broke>=0)end(o.at==='end');
+  else if(o.at==='round')roundEnd(true);
+  else if(el>=SECS)roundEnd();
+  else{play(el);$('chips').innerHTML=S.picks[S.i].map((i,j)=>row(PROMPTS[S.i].items[i],S.amt[S.i][j],false,PROMPTS[S.i].yin,true).replace(' sp tr',' sp')).reverse().join('')}
+  return true}catch(e){clearInterval(timer);MODE='daily';S=fresh();shown=START;$('bank').textContent=fmt(START);return false}}
 let CMP=null;
-// back: reopening today's saved Daily run (no finish event, no second score record).
+// back: reopening today's saved Daily run, or any result after a refresh (no finish event, no second score record).
 function end(back){
   scene(HOME);
   const c=cmp(CROWD,false);CMP=c;
@@ -661,7 +694,7 @@ function end(back){
    <p class="big" id="total" tabindex="-1" style="--n:${fmt(S.bank).length}">${fmt(S.bank)}</p>
    <p class="lead" id="lead" aria-live="polite">${esc(c.lead)}</p>
    ${S.broke>=0?`<p class="note"><strong>${brokeTxt()}.</strong> The run ended there.</p>`:''}
-   ${back?`<p class="note" id="back">You've played today's set. A new one starts at midnight.</p>`:''}
+   ${back&&MODE==='daily'?`<p class="note" id="back">You've played today's set. A new one starts at midnight.</p>`:''}
    <div id="cmp">${c.html}</div>
    <div class="btns"><button class="p" id="share">Share</button><button id="again">${vaultNext?'Play the Vault':'Play again'}</button></div></div>
    <div class="main"><h3>Your money by round</h3>
@@ -675,19 +708,20 @@ function end(back){
   $('share').onclick=share;$('share2').onclick=share;
   $('again').onclick=()=>{TURN++;ev('again');if(vaultNext)MODE='vault';closeSheet(true);clearTimeout(tickT);cancelAnimationFrame(raf);S=fresh();shown=START;$('bank').textContent=fmt(START);intro()};
   const to=new Promise(r=>setTimeout(()=>r(null),10000));
-  $('total').focus();
+  $('total').focus();here('end');
   const run=S;Promise.race([back?realScores(S.bank,true):realScores(S.bank),to]).then(v=>{if(run!==S)return;if(v&&v.length>=REAL_MIN&&$('cmp')){const r=cmp(v,true);CMP=r;$('cmp').innerHTML=r.html;$('lead').textContent=r.lead}else if(v&&$('cmp')){const n=$('cmp').querySelector('.note');if(n)n.textContent+=` ${v.length} so far.`}}).catch(()=>{});
 }
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1800)}
 /*__DEV__*/
-// Today's Daily already finished on this device: fetch its rounds, then reopen it, unless the player has done
+// A refresh goes back to the screen it left (resume). Otherwise, today's Daily already finished on this device: fetch its rounds, then reopen it, unless the player has done
 // anything meanwhile (TURN moved). The fetch is the only wait: loadRun() then finds the rounds cached and runs
 // with no gap a click could land in. Meanwhile the button reads "Loading…"; if the fetch fails it's usable again.
-intro();if(doneToday()){const t=TURN,g=$('go'),idle=()=>{if(g===$('go')&&t===TURN){g.disabled=false;g.textContent='View results'}};g.disabled=true;g.textContent='Loading…';
+const BACK=resume();if(!BACK)intro();
+if(!BACK&&doneToday()){const t=TURN,g=$('go'),idle=()=>{if(g===$('go')&&t===TURN){g.disabled=false;g.textContent='View results'}};g.disabled=true;g.textContent='Loading…';
   (FULL?Promise.resolve():getDay(DAY)).then(async()=>{
     if(t!==TURN)return;if(await loadRun()&&t===TURN){shown=S.bank;$('bank').textContent=fmt(S.bank);end(true)}else idle()}).catch(idle)}
 // Fetch today's rounds early so the date line shows the dates they really cover (see setRounds).
-else if(!FULL)getDay(DAY).then(()=>{const e=document.querySelector('.k.day');if(e&&MODE==='daily')e.innerHTML=dayLine()}).catch(()=>{});
+else if(!FULL)getDay(today()).then(()=>{const e=document.querySelector('.k.day');if(e&&MODE==='daily')e.innerHTML=dayLine()}).catch(()=>{});
 }
 </script>
 </body>

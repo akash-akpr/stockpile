@@ -20,7 +20,6 @@
    "Little Caesars",
    "Waffle House",
    "Culver's",
-   "Jersey Mike's",
    "Jimmy John's",
    "White Castle",
    "Red Lobster",
@@ -273,6 +272,13 @@
      "arcos dorados"
     ],
     "stretch": true
+   },
+   {
+    "ticker": "JMKE",
+    "name": "Jersey Mike's",
+    "aliases": [
+     "jersey mikes subs"
+    ]
    }
   ]
  },
@@ -539,7 +545,6 @@
   "no_stock": [
    "New Balance",
    "Patagonia",
-   "Shein",
    "Skechers",
    "Carhartt",
    "J.Crew",
@@ -861,6 +866,11 @@
     "ticker": "1913.HK",
     "name": "Prada",
     "aliases": []
+   },
+   {
+    "ticker": "0625.HK",
+    "name": "Shein",
+    "aliases": []
    }
   ]
  },
@@ -872,7 +882,6 @@
   "no_stock": [
    "TikTok",
    "ChatGPT",
-   "Shein",
    "Telegram",
    "Signal",
    "Strava",
@@ -1179,6 +1188,11 @@
      "x ai",
      "grok"
     ]
+   },
+   {
+    "ticker": "0625.HK",
+    "name": "Shein",
+    "aliases": []
    }
   ]
  },
@@ -3019,8 +3033,7 @@
    "SoundCloud",
    "DAZN",
    "PBS",
-   "NPR",
-   "Sling"
+   "NPR"
   ],
   "companies": [
    {
@@ -3203,6 +3216,15 @@
     "aliases": [
      "umg",
      "universal music group"
+    ]
+   },
+   {
+    "ticker": "ECHO",
+    "name": "Sling (EchoStar)",
+    "aliases": [
+     "sling",
+     "sling tv",
+     "echostar"
     ]
    }
   ]
@@ -5591,7 +5613,6 @@
   "no_stock": [
    "LEGO",
    "Crayola",
-   "Melissa & Doug",
    "Little Tikes",
    "Pokémon",
    "Bluey",
@@ -5781,7 +5802,8 @@
     "name": "Spin Master",
     "aliases": [
      "paw patrol",
-     "rubiks cube"
+     "rubiks cube",
+     "melissa and doug"
     ]
    },
    {
@@ -6543,7 +6565,6 @@
    "Kelley Blue Book",
    "Autotrader",
    "Caliber Collision",
-   "Gerber Collision",
    "Manheim",
    "Pep Boys"
   ],
@@ -6723,6 +6744,17 @@
     "ticker": "ML.PA",
     "name": "Michelin",
     "aliases": []
+   },
+   {
+    "ticker": "BGSI",
+    "name": "Gerber Collision (Boyd)",
+    "aliases": [
+     "gerber collision",
+     "gerber collision and glass",
+     "boyd",
+     "boyd group"
+    ],
+    "relisted": true
    }
   ]
  },
@@ -6944,7 +6976,9 @@
    {
     "ticker": "RKLB",
     "name": "Rocket Lab",
-    "aliases": [],
+    "aliases": [
+     "iridium"
+    ],
     "listed": "2021-08-25"
    },
    {
@@ -7006,11 +7040,6 @@
     "aliases": [
      "karman space"
     ]
-   },
-   {
-    "ticker": "IRDM",
-    "name": "Iridium",
-    "aliases": []
    },
    {
     "ticker": "VSAT",
@@ -8539,15 +8568,10 @@
   "icon": "📶",
   "rule": "Your cell carrier, home internet, cable or satellite company.",
   "no_stock": [
-   "Cox",
    "Mediacom",
-   "Ting",
    "DirecTV",
    "Consumer Cellular",
-   "Astound",
-   "Boost Mobile",
-   "HughesNet",
-   "Dish"
+   "Astound"
   ],
   "companies": [
    {
@@ -8598,7 +8622,9 @@
     "aliases": [
      "spectrum",
      "charter",
-     "spectrum mobile"
+     "spectrum mobile",
+     "cox",
+     "cox communications"
     ]
    },
    {
@@ -8644,12 +8670,6 @@
    {
     "ticker": "GSAT",
     "name": "Globalstar",
-    "aliases": [],
-    "stretch": true
-   },
-   {
-    "ticker": "IRDM",
-    "name": "Iridium",
     "aliases": [],
     "stretch": true
    },
@@ -8740,6 +8760,21 @@
      "xai",
      "x ai",
      "grok"
+    ]
+   },
+   {
+    "ticker": "ECHO",
+    "name": "Dish (EchoStar)",
+    "aliases": [
+     "dish",
+     "dish network",
+     "echostar",
+     "boost mobile",
+     "boost",
+     "hughesnet",
+     "hughes net",
+     "ting",
+     "ting mobile"
     ]
    }
   ]
@@ -9480,8 +9515,7 @@
    "Cetaphil",
    "Skims",
    "Dyson",
-   "Sol de Janeiro",
-   "Olaplex"
+   "Sol de Janeiro"
   ],
   "companies": [
    {
@@ -9706,6 +9740,15 @@
     "aliases": [
      "eucerin",
      "beiersdorf"
+    ]
+   },
+   {
+    "ticker": "HEN3.DE",
+    "name": "Olaplex (Henkel)",
+    "aliases": [
+     "olaplex",
+     "henkel",
+     "schwarzkopf"
     ]
    }
   ]
@@ -9968,7 +10011,6 @@
    "Country Crock",
    "Land O'Lakes",
    "Einstein Bros",
-   "Peet's",
    "Caribou Coffee",
    "Bojangles",
    "Sonic",
@@ -10053,7 +10095,9 @@
     "name": "Keurig",
     "aliases": [
      "green mountain",
-     "kdp"
+     "kdp",
+     "peets",
+     "peets coffee"
     ]
    },
    {
@@ -13146,7 +13190,8 @@
      "we transfer",
      "meetup",
      "eventbrite",
-     "aol"
+     "aol",
+     "airtable"
     ]
    }
   ],
@@ -13160,7 +13205,6 @@
   "no_stock": [
    "Notion",
    "Canva",
-   "Airtable",
    "Miro",
    "Gusto",
    "Rippling",
@@ -13422,7 +13466,8 @@
      "we transfer",
      "meetup",
      "eventbrite",
-     "aol"
+     "aol",
+     "airtable"
     ]
    }
   ]
@@ -13433,7 +13478,6 @@
   "icon": "🔐",
   "rule": "A company that protects computers, networks, logins or data from hackers.",
   "no_stock": [
-   "Wiz",
    "Kaspersky",
    "McAfee",
    "Proofpoint",
@@ -13567,7 +13611,8 @@
     "name": "Google (Mandiant)",
     "aliases": [
      "mandiant",
-     "google"
+     "google",
+     "wiz"
     ],
     "stretch": true
    },
@@ -13641,8 +13686,7 @@
   "no_stock": [
    "Kioxia",
    "Renesas",
-   "MediaTek",
-   "Wolfspeed"
+   "MediaTek"
   ],
   "companies": [
    {
@@ -13926,6 +13970,14 @@
     "ticker": "CBRS",
     "name": "Cerebras",
     "aliases": []
+   },
+   {
+    "ticker": "WOLF",
+    "name": "Wolfspeed",
+    "aliases": [
+     "cree"
+    ],
+    "relisted": true
    }
   ],
   "group": "hard"
@@ -14458,7 +14510,8 @@
     "aliases": [
      "nyse",
      "new york stock exchange",
-     "intercontinental exchange"
+     "intercontinental exchange",
+     "marketaxess"
     ]
    },
    {
@@ -14524,11 +14577,6 @@
    {
     "ticker": "TW",
     "name": "Tradeweb",
-    "aliases": []
-   },
-   {
-    "ticker": "MKTX",
-    "name": "MarketAxess",
     "aliases": []
    },
    {
@@ -14975,8 +15023,7 @@
    "Freddie Mac",
    "Keller Williams",
    "Howard Hanna",
-   "Weichert",
-   "Long & Foster"
+   "Weichert"
   ],
   "companies": [
    {
@@ -15119,7 +15166,8 @@
     "name": "Berkshire Hathaway HomeServices",
     "aliases": [
      "clayton",
-     "clayton homes"
+     "clayton homes",
+     "long and foster"
     ],
     "stretch": true
    },
@@ -15610,7 +15658,6 @@
    "Crate & Barrel",
    "CB2",
    "Rooms To Go",
-   "Bob's Discount Furniture",
    "Living Spaces",
    "Raymour & Flanigan",
    "Article",
@@ -15782,6 +15829,14 @@
     "aliases": [
      "1stdibs",
      "first dibs"
+    ]
+   },
+   {
+    "ticker": "BOBS",
+    "name": "Bob's Discount Furniture",
+    "aliases": [
+     "bobs furniture",
+     "bobs"
     ]
    }
   ]
@@ -16542,7 +16597,6 @@
    "Sweet Baby Ray's",
    "Lee Kum Kee",
    "Duke's",
-   "Bachan's",
    "Yellowbird",
    "Tapatío",
    "Valentina",
@@ -16683,7 +16737,8 @@
     "aliases": [
      "marzetti",
      "new york bakery",
-     "sister schuberts"
+     "sister schuberts",
+     "bachans"
     ]
    },
    {
@@ -16727,7 +16782,6 @@
    "Top Ramen",
    "Welch's",
    "Domino Sugar",
-   "Del Monte",
    "Wesson",
    "Mazola",
    "Nutella"
@@ -16898,6 +16952,13 @@
      "carnation",
      "nesquik"
     ]
+   },
+   {
+    "ticker": "DMC",
+    "name": "Del Monte",
+    "aliases": [
+     "fresh del monte"
+    ]
    }
   ],
   "group": "food"
@@ -16908,7 +16969,6 @@
   "icon": "☕",
   "rule": "A coffee chain, coffee or tea brand, or a coffee maker.",
   "no_stock": [
-   "Peet's",
    "Lavazza",
    "Dunkin'",
    "Caribou",
@@ -16924,7 +16984,6 @@
    "Yogi",
    "Tazo",
    "Caribou Coffee",
-   "Tim Hortons Coffee",
    "7 Brew",
    "Philz",
    "Gong Cha",
@@ -16950,7 +17009,9 @@
     "aliases": [
      "keurig",
      "green mountain",
-     "snapple"
+     "snapple",
+     "peets",
+     "peets coffee"
     ]
    },
    {
@@ -17097,7 +17158,6 @@
   "icon": "🖱️",
   "rule": "A website or app where people shop online.",
   "no_stock": [
-   "Shein",
    "Wish",
    "Poshmark",
    "Vinted",
@@ -17111,7 +17171,6 @@
    "GOAT",
    "ASOS",
    "Fashion Nova",
-   "Farfetch",
    "TikTok Shop"
   ],
   "companies": [
@@ -17191,7 +17250,9 @@
    {
     "ticker": "CPNG",
     "name": "Coupang",
-    "aliases": []
+    "aliases": [
+     "farfetch"
+    ]
    },
    {
     "ticker": "RVLV",
@@ -17368,6 +17429,11 @@
     "aliases": [
      "inditex"
     ]
+   },
+   {
+    "ticker": "0625.HK",
+    "name": "Shein",
+    "aliases": []
    }
   ]
  },
@@ -17380,7 +17446,6 @@
    "Huawei",
    "ByteDance",
    "TikTok",
-   "Shein",
    "DJI"
   ],
   "companies": [
@@ -17697,6 +17762,11 @@
     "aliases": [
      "zeekr"
     ]
+   },
+   {
+    "ticker": "0625.HK",
+    "name": "Shein",
+    "aliases": []
    }
   ],
   "group": "hard"
@@ -18816,7 +18886,6 @@
   "no_stock": [
    "Rappi",
    "Pemex",
-   "Telmex",
    "Grupo Modelo"
   ],
   "companies": [
@@ -18887,7 +18956,8 @@
     "name": "América Móvil",
     "aliases": [
      "telcel",
-     "claro"
+     "claro",
+     "telmex"
     ]
    },
    {
@@ -19730,7 +19800,6 @@
    "Stripe",
    "OpenAI",
    "Databricks",
-   "Shein",
    "Canva"
   ],
   "companies": [
@@ -20883,7 +20952,22 @@
      "we transfer",
      "meetup",
      "eventbrite",
-     "aol"
+     "aol",
+     "airtable"
+    ]
+   },
+   {
+    "ticker": "JMKE",
+    "name": "Jersey Mike's",
+    "aliases": [
+     "jersey mikes subs"
+    ]
+   },
+   {
+    "ticker": "BOBS",
+    "name": "Bob's Discount Furniture",
+    "aliases": [
+     "bobs furniture"
     ]
    }
   ],
@@ -21779,8 +21863,7 @@
    "Fiji",
    "New York Life",
    "Boston Market",
-   "California Pizza Kitchen",
-   "Jersey Mike's"
+   "California Pizza Kitchen"
   ],
   "companies": [
    {
@@ -22181,6 +22264,13 @@
     "aliases": [
      "cme",
      "chicago mercantile exchange"
+    ]
+   },
+   {
+    "ticker": "JMKE",
+    "name": "Jersey Mike's",
+    "aliases": [
+     "jersey mikes subs"
     ]
    }
   ]
@@ -23895,7 +23985,6 @@
    "Butterball",
    "Ocean Spray",
    "King's Hawaiian",
-   "Libby's",
    "HoneyBaked Ham",
    "Dallas Cowboys",
    "Detroit Lions",
@@ -24115,7 +24204,8 @@
     "ticker": "NESN.SW",
     "name": "Nestlé Toll House (Nestlé)",
     "aliases": [
-     "nestle"
+     "nestle",
+     "libbys"
     ]
    }
   ],
@@ -24144,8 +24234,7 @@
    "Twix",
    "Skittles",
    "Starburst",
-   "Combos",
-   "Big Bite"
+   "Combos"
   ],
   "companies": [
    {
@@ -24481,7 +24570,8 @@
      "speedway",
      "slurpee",
      "seven and i",
-     "7eleven"
+     "7eleven",
+     "big bite"
     ]
    },
    {
@@ -24513,7 +24603,6 @@
    "Jim Beam",
    "Bet365",
    "Curaleaf",
-   "Trulieve",
    "Green Thumb"
   ],
   "companies": [
@@ -24755,6 +24844,11 @@
    {
     "ticker": "RI.PA",
     "name": "Pernod Ricard",
+    "aliases": []
+   },
+   {
+    "ticker": "TRLV",
+    "name": "Trulieve",
     "aliases": []
    }
   ]
@@ -27159,8 +27253,6 @@
    "Pokémon",
    "Pikachu",
    "Bluey",
-   "Snoopy",
-   "Peanuts",
    "Godzilla",
    "Lara Croft",
    "Smurfs",
@@ -27172,7 +27264,6 @@
    "Big Bird",
    "Cookie Monster",
    "Sesame Street",
-   "Charlie Brown",
    "Naruto",
    "Goku",
    "Cocomelon"
@@ -27284,7 +27375,11 @@
     "aliases": [
      "kratos",
      "god of war",
-     "crunchyroll"
+     "crunchyroll",
+     "snoopy",
+     "peanuts",
+     "charlie brown",
+     "woodstock"
     ],
     "stretch": true
    },

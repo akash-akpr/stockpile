@@ -265,6 +265,22 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
   const nb=await p.evaluate(()=>{const k=RAW.findIndex(c=>c.id==='sin-stocks');return [devMatch(k,'cold stone'),devMatch(k,'apple')]});
   ok('no-stock brand from another round gets the no-stock message',JSON.stringify(nb)==='[{"ns":"Cold Stone"},null]',JSON.stringify(nb));
   await c.close()}
+ // No-stock brands say why, in their own round and any other, and the end-of-round screen lists them once each.
+ {const c=await b.newContext({viewport:{width:375,height:800}});const p=await c.newPage();await p.goto(URL.replace(/[^/]*$/,'')+'dev.html');
+  const r=await p.evaluate(()=>{const all=[...new Set(RAW.flatMap(c=>c.no_stock||[]))],cat=b=>RAW.findIndex(c=>!c.letter&&(c.no_stock||[]).includes(b)),P=DATA.periods[0].id;
+   const bare=all.filter(b=>/isn't a stock in the game, so/.test(devPlay(cat(b),P,b).msg)),far=RAW.findIndex(c=>c.id==='sin-stocks');
+   return {n:all.length,bare,own:devPlay(cat('Chick-fil-A'),P,'chick fil a').msg,other:devPlay(far,P,'skechers').msg,
+    old:devPlay(cat('Skechers'),'2022','skechers').msg,dallas:devPlay(cat('Dallas Cowboys'),P,'dallas cowboys').msg}});
+  ok(`no-stock brands: every one says why (${r.n})`,r.n>900&&!r.bare.length,r.bare.slice(0,8).join(', '));
+  ok('no-stock brands: the reason shows in its own round and in others',/^Chick-fil-A is private/.test(r.own)&&/^Skechers was a stock until 2025, when/.test(r.other)&&/^The Dallas Cowboys are private/.test(r.dallas),JSON.stringify(r));
+  ok("no-stock brands: a year when it was still a stock says why it doesn't count",/until 2025.*Only stocks that still trade today count$/.test(r.old)&&!/still trade/.test(r.other),r.old);
+  const e=await p.evaluate(()=>{document.getElementById('dev').remove();const far=RAW.findIndex(c=>c.id==='sin-stocks');devPlay(far,DATA.periods[0].id,'skechers');
+   const say=q=>{document.getElementById('q').value=q;document.getElementById('f').requestSubmit()};say('Skechers');say('Dallas Cowboys');say('zzzzzz');devEnd();
+   return {li:[...document.querySelectorAll('.nos li')].map(x=>x.textContent),wide:document.documentElement.scrollWidth}});
+  ok('no-stock brands: the end-of-round screen lists each once',e.li.length===2&&/^Skechers/.test(e.li[0])&&/Cowboys/.test(e.li[1])&&e.wide<=375,JSON.stringify(e));
+  await p.screenshot({path:SHOTS+'/nostock-round.png',fullPage:true});
+  await p.evaluate(()=>{devPlay(RAW.findIndex(c=>c.id==='style'),'2022','skechers')});await p.screenshot({path:SHOTS+'/nostock-play.png'});
+  await c.close()}
  // Letter rounds ("Starts with C"), played on the first day from today whose set has one, via dev.html?day=.
  {const c=await b.newContext({viewport:{width:1280,height:900}});const p=await c.newPage();await p.clock.install();await p.goto(URL);
   const found=await dev.evaluate(`(()=>{const ms=new Date().setHours(12);for(let i=0;i<60;i++){const d=new Date(ms+i*864e5),s=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -360,8 +376,9 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
  // The public page carries no answers, and its name hashes match the full key.
  {const c=await b.newContext();const p=await c.newPage();await p.goto(URL);
   const pub=await p.evaluate(()=>({keys:Object.keys(DATA).sort().join(),pool:DATA.pool,gen:DATA.gen}));
-  ok('public page: no answer key, schedule or price paths inlined',pub.keys==='gen,periods,pool',pub.keys);
-  const html=await (await fetch(URL)).text().catch(()=>'');
+  ok('public page: no answer key, schedule or price paths inlined',pub.keys==='gen,notes,periods,pool',pub.keys);
+  // DATA.notes (why a no-stock brand has no stock) names some owners that are stocks, whatever the day's rounds are.
+  const html=(await (await fetch(URL)).text().catch(()=>'')).replace(/"notes":\{[^}]*\}/,'');
   const names=await dev.evaluate(()=>RAW.flatMap(c=>c.items.map(i=>i[1])).filter(n=>n.length>=8&&!/apple|^the /i.test(n)).slice(0,400));
   const seen=names.filter(n=>html.includes(n));
   ok(`public page: no company names in the HTML (${names.length} checked)`,html.length>0&&!seen.length,seen.slice(0,5).join(', '));
@@ -390,15 +407,20 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
   const save=()=>p.evaluate(()=>{const d=new Date(),day=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),e=[[],[],[],[],[]];
    localStorage.setItem('hr_daily',JSON.stringify({day,per:DATA.periods.find(x=>x.mode==='daily').id,bank:12345,broke:-1,picks:e,amt:e,at:e}))});
   // The saved Daily's rounds land first (1 s), the Vault's later (2.5 s): the order that used to corrupt the run.
-  await save();DAYDELAY=1000;VAULTDELAY=2500;await p.reload();
+  await save();DAYDELAY=1000;VAULTDELAY=2500;await p.goto(URL);
   ok('returning player: start button reads Loading… while the saved result loads',(await p.textContent('#go')).includes('Loading'));
   await p.click('#modes button[data-k=vault]');await p.click('#go');await p.waitForSelector('#q',{timeout:8000}).catch(()=>{});
   await p.waitForTimeout(1500);VAULTDELAY=0;
   const k=await p.textContent('#stage .k').catch(()=>''),bank=await p.textContent('#bank');
   ok('returning player: Vault started mid-restore is round 1 with $10,000, no Daily result over it',/^Round 1 of 5 · Vault/.test(k.trim())&&bank.includes('10,000')&&await p.locator('#q').count()===1&&await p.locator('#total').count()===0,`${k} | ${bank}`);
-  DAYDELAY=800;await p.goto(URL);await save();await p.reload();await p.waitForSelector('#total',{timeout:8000}).catch(()=>{});
+  DAYDELAY=800;await p.goto(URL);await save();await p.goto(URL);await p.waitForSelector('#total',{timeout:8000}).catch(()=>{});
   ok('returning player, hands off: the saved result reopens by itself',(await p.textContent('#total').catch(()=>'')).includes('12,345'));
-  DAYDELAY=0;await c.close()}
+  // From the result, go to the Daily start screen and refresh: it stays there, offering the result.
+  DAYDELAY=0;await p.click('#again');await p.click('#modes button[data-k=daily]');await p.reload();await p.waitForTimeout(500);
+  ok('refresh: Daily start screen stays once played, with View results',await p.locator('#total').count()===0&&(await p.textContent('#go')).trim()==='View results'&&await p.getAttribute('#modes button[data-k=daily]','aria-checked')==='true');
+  await p.click('#go');await p.waitForSelector('#total');await p.reload();await p.waitForSelector('#total',{timeout:5000}).catch(()=>{});
+  ok('refresh: Daily result comes back',(await p.textContent('#total').catch(()=>'')).includes('12,345'));
+  await c.close()}
  // Start in the Vault, then try to switch to Daily while its rounds load: the mode buttons are locked, so the
  // Vault run starts as a Vault run, and nothing is saved as today's Daily.
  {const c=await b.newContext({viewport:{width:1280,height:900}});const p=await c.newPage();await p.goto(URL);
@@ -409,6 +431,38 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
   const st={k:await p.textContent('#stage .k').catch(()=>'')};
   ok('loading: mode buttons locked while Start loads',locked);
   ok('loading: a mode tap mid-load doesn\'t change the run (Vault stays Vault)',/^Round 1 of 5 · Vault/.test(st.k.trim()),JSON.stringify(st));
+  await c.close()}
+ // Refresh comes back to the screen it left, in the Vault and mid-Daily; opening the page afresh starts at the Daily.
+ {const c=await b.newContext({viewport:{width:1280,height:900}});const p=await c.newPage();const er=[];p.on('pageerror',e=>er.push(String(e)));
+  // The fake clock hides how the page was loaded (reload or not); hand the page the browser's real answer.
+  await p.addInitScript(()=>{window.realNav=performance.getEntriesByType.bind(performance)});await p.clock.install();
+  await p.addInitScript(()=>{performance.getEntriesByType=window.realNav});await p.goto(URL);
+  const k=async()=>(await p.textContent('#stage .k')).trim(),bank=()=>p.textContent('#bank'),yr=vault[1][0];
+  const names=async()=>{const q=await p.textContent('h2.q');return dev.evaluate(([q,y])=>{const its=RAW.find(c=>c.q===q).items.filter(i=>i[3][y]);return its.filter(i=>i[3][y][0]>0).concat(its).slice(0,2).map(i=>i[1])},[q,await p.locator('#stage .k').textContent().then(t=>/Vault/.test(t))?yr:daily[0][0]])};
+  const guess=async()=>{for(const n of await names()){await p.fill('#q',n);await p.press('#q','Enter')}await p.clock.fastForward(1000)};
+  await p.click('#modes button[data-k=vault]');await p.click(`#pers button[data-k="${yr}"]`);await p.reload();
+  ok('refresh: Vault start screen keeps the Vault and its year',await p.getAttribute('#modes button[data-k=vault]','aria-checked')==='true'&&await p.getAttribute(`#pers button[data-k="${yr}"]`,'aria-checked')==='true');
+  const mid=async tag=>{await p.click('#go');await p.waitForSelector('#q');await guess();await p.clock.fastForward(9000);
+   const st=async()=>JSON.stringify([await k(),await p.textContent('h2.q'),await bank(),await p.$$eval('#chips .row',r=>r.map(x=>x.textContent))]);
+   const a=await st(),n=await p.locator('#chips .row').count();APICALLS=[];await p.reload();await p.clock.fastForward(200);const z=await st(),s=+await p.textContent('#secs');
+   ok(`refresh: ${tag} mid-round keeps the round, guesses and money`,n>0&&a===z,a+' vs '+z);
+   ok(`refresh: ${tag} clock keeps running`,s>0&&s<=20,String(s));
+   await p.clock.fastForward(31000);await p.waitForSelector('#nx');const r=await p.textContent('#stage');await p.reload();
+   ok(`refresh: ${tag} round recap comes back`,await p.locator('#nx').count()===1&&await p.textContent('#stage')===r)};
+  await mid('Vault');
+  for(let r=0;r<4;r++){await p.click('#nx');await p.clock.fastForward(31000);await p.waitForSelector('#nx')}
+  await p.click('#nx');await p.waitForSelector('#total');await p.clock.fastForward(2000);
+  const e=await p.textContent('#stage'),eb=await bank();await p.reload();
+  ok('refresh: Vault result comes back the same, with no Daily note',await p.locator('#total').count()===1&&await p.textContent('#stage')===e&&await bank()===eb&&await p.locator('#back').count()===0);
+  await p.click('#again');ok('refresh: Play again after a restored result works',await p.locator('#pers').count()===1&&await bank()==='$10,000');
+  await p.click('#modes button[data-k=daily]');await mid('Daily');
+  await p.click('#nx');await p.waitForSelector('#q');await p.evaluate(()=>{const o=JSON.parse(sessionStorage.getItem('hr_here'));o.t0-=60000;sessionStorage.setItem('hr_here',JSON.stringify(o))});await p.reload();
+  ok('refresh: a round whose time ran out while away goes to its recap',/^Round 2 of 5/.test(await k())&&await p.locator('#nx').count()===1);
+  await p.evaluate(()=>sessionStorage.setItem('hr_here','{"at":"play","mode":"vault","vper":"'+DATA.periods.find(x=>x.mode==='vault').id+'"}'));await p.reload();
+  ok('refresh: a broken save falls back to the Daily start screen',await p.locator('#go').count()===1&&await p.getAttribute('#modes button[data-k=daily]','aria-checked')==='true');
+  await p.click('#modes button[data-k=vault]');await p.goto('about:blank');await p.goto(URL);
+  ok('opening the page afresh starts at the Daily',await p.getAttribute('#modes button[data-k=daily]','aria-checked')==='true');
+  ok('refresh: no page errors',er.length===0,er.join(' | '));
   await c.close()}
  // After a monthly refresh, today's frozen day file still covers the old window: the date line and the rounds
  // follow the file's own period, not the page's.
