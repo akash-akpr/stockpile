@@ -322,6 +322,10 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
    await p.screenshot({path:`${SHOTS}/end_bar_${w}.png`})}
   const lab=await p.evaluate(()=>{const y=document.querySelector('.dist .you').getBoundingClientRect(),h=[...document.querySelectorAll('#stage h3')].find(x=>x.textContent==='Where you landed').getBoundingClientRect();const d=document.querySelector('.dist').getBoundingClientRect();return {labelTop:Math.round(Math.min(y.top,d.top-6-y.height)),headingBottom:Math.round(h.bottom),l:Math.round(y.left),r:Math.round(y.right),iw:innerWidth}});
   ok(`${w}px "You" label clear of the heading (even on the tallest bar) and on screen`,lab.labelTop>=lab.headingBottom&&lab.l>=0&&lab.r<=lab.iw,JSON.stringify(lab));
+  // The median line stands where the axis numbers put it, and its label sits under it (nudged only at the edges).
+  const md=await p.evaluate(()=>{const R=q=>document.querySelector(q).getBoundingClientRect(),n=x=>+x.textContent.replace(/[^\d]/g,''),d=R('.dist'),m=R('.dist .med'),l=R('.medl span'),[lo,hi]=[...document.querySelectorAll('#cmp .axis span')].map(n),med=n(document.querySelector('.medl span'));
+   return {line:Math.round(m.left+m.width/2-d.left),want:Math.round((med-lo)/(hi-lo)*d.width),label:Math.round(l.left+l.width/2-d.left),w:Math.round(d.width),l:Math.round(l.left-d.left),r:Math.round(d.right-l.right)}});
+  ok(`${w}px median line and label at the median's place on the axis`,Math.abs(md.line-md.want)<=2&&Math.abs(md.label-Math.min(md.w-56,Math.max(56,md.line)))<=2&&md.l>=-1&&md.r>=-1,JSON.stringify(md));
   await p.locator('.lgr .all').first().click();await p.waitForTimeout(400);
   const so=await p.evaluate(()=>{const s=document.getElementById('sheet').getBoundingClientRect();return {l:Math.round(s.left),r:Math.round(s.right),sw:document.getElementById('sheet').scrollWidth,cw:document.getElementById('sheet').clientWidth,iw:innerWidth}});
   ok(`${w}px every-answer page fills the screen without sideways scroll`,so.l===0&&so.r===so.iw&&so.sw<=so.cw,JSON.stringify(so));
