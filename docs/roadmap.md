@@ -65,7 +65,7 @@ All five "Now" items from the 2026-12-17 review, in one PR.
 - **Related:** "Keep the answer key out of the page" (the frozen schedule
   is also what lets a server hand out one day at a time).
 
-### Keep the answer key out of the page *(Level (b): in review, PRs #39 and #41)*
+### Keep the answer key out of the page *(Level (b): built, PRs #39, #41 and #47; the public repo still exposes the key)*
 
 - **Why:** `build_page.py` inlines all of `data/prompts.json` into the
   page: every one of the 108 categories, every accepted company with its
@@ -231,7 +231,7 @@ All five "Now" items from the 2026-12-17 review, in one PR.
   buyouts), or leave such companies out of that period.
 - **Effort:** small. **Who:** market-data, builder.
 
-### Hosted price store and a daily, automated data pipeline *(In review: daily publish, PR #45)*
+### Hosted price store and a daily, automated data pipeline *(Daily publish built, PRs #45 and #47)*
 
 - **Decided (user, 2026-12-20):** data goes live automatically when every
   check passes; code still goes through PRs. Store: R2.
@@ -243,8 +243,8 @@ All five "Now" items from the 2026-12-17 review, in one PR.
   main's answer key, impossible returns, schedule runway), the Worker tests
   and the play test. Only if all pass does it upload the day and Vault files
   to R2. It changes nothing in git and never republishes the page, so no
-  auto-merged PR was needed. The deploy (`pages.yml`) no longer uploads
-  puzzle data, because its committed data can be weeks older.
+  auto-merged PR was needed. The deploy (`pages.yml`) only uploads puzzle files R2 doesn't have yet,
+  because its committed data can be weeks older.
 - **Changed from the plan below:** full download, not incremental (about 10
   minutes, and Yahoo's adjusted history is always current), and no daily
   snapshot in R2 (56 MB a day would pass the free 10 GB in six months; each
