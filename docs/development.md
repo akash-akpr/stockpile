@@ -120,7 +120,7 @@ The Vault plays the 5 most recent full calendar years one at a time, or all 5 to
 
 ## Refresh
 
-A refresh comes back to the screen the tab was on: the Vault start screen and its year, a round (the clock keeps running while the page reloads), a round recap or a result. The current screen and run are kept in `sessionStorage` (`hr_here`: this tab only, never sent). Opening the game afresh still starts at the Daily, or today's Daily result once it's played. See `here()` and `resume()` in `src/index.html`.
+A refresh comes back to the screen the tab was on: the start screen (Daily or Vault, with its year; once today's Daily is played its button reads "View results"), a round (the clock keeps running while the page reloads), a round recap or a result. The current screen and run are kept in `sessionStorage` (`hr_here`: this tab only, never sent). Opening the game afresh still starts at the Daily, or today's Daily result once it's played. See `here()` and `resume()` in `src/index.html`.
 
 ## How scoring works
 

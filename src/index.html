@@ -657,10 +657,10 @@ function here(at){try{sessionStorage.setItem(HERE,JSON.stringify({at,mode:MODE,v
   catch(e){try{sessionStorage.removeItem(HERE)}catch(e){}}}
 // After a refresh: redraw that screen and return true; false means start as usual. Rounds come from the save, so
 // nothing is fetched and a Vault run keeps its categories. A round's clock keeps running while the page reloads.
-// The Daily's start and result screens are left to the usual start (hr_daily), as is a Daily from another day.
+// The Daily's result is left to the usual start (hr_daily), as is a Daily run from another day.
 function resume(){try{const n=performance.getEntriesByType('navigation')[0];if(!n||!['reload','back_forward'].includes(n.type))return false;
   const o=JSON.parse(sessionStorage.getItem(HERE)||'null'),V=!!o&&o.mode==='vault';
-  if(!o||(V?!VAULT.some(p=>p.id===o.vper):o.day!==today()||o.at==='end'))return false;
+  if(!o||(V?!VAULT.some(p=>p.id===o.vper):o.at!=='intro'&&(o.day!==today()||o.at==='end')))return false;
   MODE=V?'vault':'daily';if(V)VPER=o.vper;
   if(o.at==='intro'){intro();return true}
   VSEED=o.seed;DAY=o.day;GAME=o.gm;const p=o.rounds[0];setRounds(o.rounds,o.per,{id:o.per,start:p.start,end:p.end,phrase:p.yin});

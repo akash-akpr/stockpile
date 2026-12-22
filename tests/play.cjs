@@ -378,15 +378,20 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
   const save=()=>p.evaluate(()=>{const d=new Date(),day=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),e=[[],[],[],[],[]];
    localStorage.setItem('hr_daily',JSON.stringify({day,per:DATA.periods.find(x=>x.mode==='daily').id,bank:12345,broke:-1,picks:e,amt:e,at:e}))});
   // The saved Daily's rounds land first (1 s), the Vault's later (2.5 s): the order that used to corrupt the run.
-  await save();DAYDELAY=1000;VAULTDELAY=2500;await p.reload();
+  await save();DAYDELAY=1000;VAULTDELAY=2500;await p.goto(URL);
   ok('returning player: start button reads Loading… while the saved result loads',(await p.textContent('#go')).includes('Loading'));
   await p.click('#modes button[data-k=vault]');await p.click('#go');await p.waitForSelector('#q',{timeout:8000}).catch(()=>{});
   await p.waitForTimeout(1500);VAULTDELAY=0;
   const k=await p.textContent('#stage .k').catch(()=>''),bank=await p.textContent('#bank');
   ok('returning player: Vault started mid-restore is round 1 with $10,000, no Daily result over it',/^Round 1 of 5 · Vault/.test(k.trim())&&bank.includes('10,000')&&await p.locator('#q').count()===1&&await p.locator('#total').count()===0,`${k} | ${bank}`);
-  DAYDELAY=800;await p.goto(URL);await save();await p.reload();await p.waitForSelector('#total',{timeout:8000}).catch(()=>{});
+  DAYDELAY=800;await p.goto(URL);await save();await p.goto(URL);await p.waitForSelector('#total',{timeout:8000}).catch(()=>{});
   ok('returning player, hands off: the saved result reopens by itself',(await p.textContent('#total').catch(()=>'')).includes('12,345'));
-  DAYDELAY=0;await c.close()}
+  // From the result, go to the Daily start screen and refresh: it stays there, offering the result.
+  DAYDELAY=0;await p.click('#again');await p.click('#modes button[data-k=daily]');await p.reload();await p.waitForTimeout(500);
+  ok('refresh: Daily start screen stays once played, with View results',await p.locator('#total').count()===0&&(await p.textContent('#go')).trim()==='View results'&&await p.getAttribute('#modes button[data-k=daily]','aria-checked')==='true');
+  await p.click('#go');await p.waitForSelector('#total');await p.reload();await p.waitForSelector('#total',{timeout:5000}).catch(()=>{});
+  ok('refresh: Daily result comes back',(await p.textContent('#total').catch(()=>'')).includes('12,345'));
+  await c.close()}
  // Start in the Vault, then try to switch to Daily while its rounds load: the mode buttons are locked, so the
  // Vault run starts as a Vault run, and nothing is saved as today's Daily.
  {const c=await b.newContext({viewport:{width:1280,height:900}});const p=await c.newPage();await p.goto(URL);
