@@ -20,6 +20,9 @@ document.title='DEV · '+document.title;
 // "Did you mean" near miss, or null.
 window.devMatch=(k,q)=>{const p=RAW[k],its=p.items,r=match(q,its.map(it=>[...keys(it)]),(p.no_stock||[]).map(norm),its.map(it=>it[0]));
   return !r?null:r.ns!==undefined?{ns:p.no_stock[r.ns]}:r.nb?{ns:r.nb}:r.ask?{ask:its[r.i][0]}:{t:its[r.i][0]}};
+// Type `name` into category k alone, over period pid, as a player would: what the page said and showed.
+window.devPlay=(k,pid,name)=>{setRounds(cut([k],pid),pid);S=fresh();S.phase='play';play();$('q').value=name;submit();clearInterval(timer);
+  return {chip:$('chips').textContent,msg:$('msg').textContent}};
 window.devNorm=norm;
 
 const css=document.createElement('style');

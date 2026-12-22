@@ -88,7 +88,7 @@ def main():
             if d is None:
                 fails.append(f"{t}: prices can't be loaded (missing exchange rate? run make prices) Yahoo: {m['name']}")
             lst = {co.get("listed", "") for c in cats for co in c["companies"] if co["ticker"] == t}
-            if len(lst) == 1 and d and not any(period_stats(d, p["start"], p["end"]) and max(lst) < p["start"] for p in periods):
+            if len(lst) == 1 and d and not any(period_stats(d, p["start"], p["end"], max(lst)) for p in periods):
                 fails.append(f"{t}: no stats in any period, the build drops it (first price {m['first']}) used as {sorted(names[t])}")
     for r in sorted(fx.needed(ROOT / "data/raw", names)) if prices else []:
         m = meta(r)
@@ -130,7 +130,7 @@ def main():
             n = 0
             for co in c["companies"]:
                 m = info.get(co["ticker"])
-                if not co.get("stretch") and m and m["first"] < p["start"] and co.get("listed", "") < p["start"]:
+                if not co.get("stretch") and m and max(m["first"], co.get("listed", "")) < p["end"]:
                     n += 1
             if n < THIN:
                 warns.append(f"{c['id']}: only {n} core answers playable in {p['id']}")

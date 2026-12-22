@@ -2,7 +2,9 @@
 
 For each ticker and each period in config/periods.json:
   return   = adjusted close at the period's last trading day / adjusted close
-             just before the period starts, minus 1 (dividends and splits included)
+             just before the period starts, minus 1 (dividends and splits included).
+             A stock that started trading partway through is measured from the close of
+             its first trading day instead (user decision 2026-12-21).
   leverage = 1x, 2x or 3x by average daily dollar volume in that period,
              ranked across every distinct ticker in the game (a ticker listed
              in several categories counts once): top 25% -> 1x, next 35% -> 2x,
@@ -19,21 +21,23 @@ is skipped, like a ticker with no prices. For these stocks the adjusted close is
 out here from the close and Yahoo's dividend events, because Yahoo's own adjusted close
 for some foreign listings leaves dividends out (Reckitt, RKT.L, in 2026).
 
-A company missing data for a period is left out of that period's map but kept
-in its category, so the page can still recognise the name and explain why it
-doesn't count (for example, it wasn't public yet). A company with no data for
+A stock counts in a period if it was trading at the end of it. Otherwise (not public
+yet, or it stopped trading first) it is left out of that period's map but kept in its
+category, so the page can still recognise the name and explain why it doesn't count. A company with no data for
 any period is dropped.
 
 Output:
   {"periods": [...], "prompts": [{"id", "q", "icon", "rule", "no_stock", "items", "letter"?}],
    "paths": {ticker: {period_id: [lo, hi, shape]}},
    "schedule": {date: [category id, ...]}}   (config/schedule.json, see scripts/schedule.py)
-  item = [ticker, name, aliases, {period_id: [return, leverage]}, stretch (0/1), first trading day,
+  item = [ticker, name, aliases, {period_id: [return, leverage, since?]}, stretch (0/1), first trading day,
           relisted (0/1)]
+  since is there only for a stock that started trading partway through the period: the day
+  its return is measured from.
   relisted marks a ticker whose price history starts after the company was
   first public (e.g. a re-listing), so the first trading day isn't its IPO.
-  A company's optional "listed" date (config) drops periods that start before
-  it, for SPAC mergers whose early history is the shell company's prices; it
+  A company's optional "listed" date (config) ignores prices before it, for
+  SPAC mergers whose early history is the shell company's prices; it
   also replaces the first trading day. Both are per ticker: set in any
   category, they apply in all of them.
   letter is set only on letter categories ("Starts with C"), whose companies come
@@ -42,7 +46,7 @@ Output:
   (trimmed, duplicates by normalised form dropped); the page normalises them
   for matching.
   paths hold each ticker's price line over each period, for the chart drawn on
-  a guess. A path is PATH_N points from the close just before the period to its
+  a guess. A path is PATH_N points from the close the return is measured from to its
   last trading day, as adjusted close / starting adjusted close. lo and hi are
   the lowest and highest of those ratios; shape has one character per point,
   its index in PATH_ABC giving the level between lo (0) and hi (63). Each
@@ -68,6 +72,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 LEV_CUTS = (0.40, 0.75)  # quantiles of dollar volume for the 2x and 1x tiers
 PATH_N = 32  # points per price path
 PATH_ABC = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"  # 64 levels
+END_DAYS = 10  # "still trading at the end": a trading day in the period's last 10 days (holidays, late data)
 MIN_KEEP = 0.95  # the shrink guard's floor: new answers / old answers
 
 
@@ -162,32 +167,47 @@ def usd_rate(iso):
     return _RATES[iso]
 
 
-def period_stats(d, start, end):
-    days, adj, close, vol = d
-    before = [i for i, x in enumerate(days) if x < start]
-    inside = [i for i, x in enumerate(days) if start <= x <= end]
-    if not before or not inside or adj[before[-1]] is None or adj[inside[-1]] is None:
-        return None
-    dollar_vol = sum((close[i] or 0) * (vol[i] or 0) for i in inside) / len(inside)
-    return adj[inside[-1]] / adj[before[-1]] - 1, dollar_vol
-
-
-def period_path(d, start, end):
-    """Downsampled price line for one period: [lo, hi, shape] (see the module docstring)."""
+def span(d, start, end, listed=""):
+    """(base, inside, since) for a stock that counts in a period, else None.
+    inside: indexes of its trading days in the period. base: the day its return is measured from,
+    the last one before the period, or its first trading day if it started trading partway
+    through; since is then that day, else "". A stock counts only if it was still trading at the
+    end of the period. Days before listed belong to a shell company and are ignored."""
     days, adj = d[0], d[1]
-    idx = [i for i, x in enumerate(days) if x < start][-1:] + [i for i, x in enumerate(days) if start <= x <= end]
-    vals, last = [], None
-    for i in idx:  # carry the last price over gaps
-        last = adj[i] if adj[i] is not None else last
-        if last is not None:
-            vals.append(last)
-    if len(vals) < 2:
+    live = [i for i, x in enumerate(days) if x >= listed and x <= end and adj[i] is not None]
+    inside = [i for i in live if days[i] >= start]
+    before = [i for i in live if days[i] < start]
+    cutoff = (datetime.date.fromisoformat(end) - datetime.timedelta(days=END_DAYS)).isoformat()
+    if not inside or days[inside[-1]] < cutoff:
         return None
+    if before:
+        return before[-1], inside, ""
+    return (inside[0], inside, days[inside[0]]) if len(inside) > 1 else None
+
+
+def period_stats(d, start, end, listed=""):
+    """(return, average daily dollar volume, since) for a period, or None if the stock doesn't count (span())."""
+    sp = span(d, start, end, listed)
+    if not sp:
+        return None
+    base, inside, since = sp
+    adj, close, vol = d[1:]
+    dollar_vol = sum((close[i] or 0) * (vol[i] or 0) for i in inside) / len(inside)
+    return adj[inside[-1]] / adj[base] - 1, dollar_vol, since
+
+
+def period_path(d, start, end, listed=""):
+    """Downsampled price line for one period: [lo, hi, shape] (see the module docstring)."""
+    sp = span(d, start, end, listed)
+    if not sp:
+        return None
+    base, inside, since = sp
+    vals = [d[1][i] for i in (inside if since else [base] + inside)]
     pick = [vals[round(k * (len(vals) - 1) / (PATH_N - 1))] for k in range(PATH_N)]
     r = [v / pick[0] for v in pick]
     lo, hi = min(r), max(r)
-    span = hi - lo or 1
-    shape = "".join(PATH_ABC[round((v - lo) / span * 63)] for v in r)
+    width = hi - lo or 1
+    shape = "".join(PATH_ABC[round((v - lo) / width * 63)] for v in r)
     return [round(lo, 3), round(hi, 3), shape]
 
 
@@ -247,19 +267,17 @@ def main():
     # `relisted` marks history that starts after the company was first public.
     listed = {c["ticker"]: c["listed"] for cat in cats for c in cat["companies"] if c.get("listed")}
     relisted = {c["ticker"] for cat in cats for c in cat["companies"] if c.get("relisted")}
-    stats, first_day, paths = {}, {}, {}  # ticker -> {period: (ret, dv)}, first trading day, {period: path}
+    stats, first_day, paths = {}, {}, {}  # ticker -> {period: (ret, dv, since)}, first trading day, {period: path}
     for t in tickers:
         d = load(t)
         st = {}
         if d:
             first_day[t] = max(d[0][0] if d[0] else "", listed.get(t, ""))
             for p in periods:
-                if listed.get(t, "") >= p["start"]:
-                    continue  # prices before the listing belong to a shell company
-                s = period_stats(d, p["start"], p["end"])
+                s = period_stats(d, p["start"], p["end"], listed.get(t, ""))
                 if s:
                     st[p["id"]] = s
-                    pth = period_path(d, p["start"], p["end"])
+                    pth = period_path(d, p["start"], p["end"], listed.get(t, ""))
                     if pth:
                         paths.setdefault(t, {})[p["id"]] = pth
         if not st:
@@ -273,8 +291,8 @@ def main():
         lo, hi = dv[int(len(dv) * LEV_CUTS[0])], dv[int(len(dv) * LEV_CUTS[1])]
         for t, st in stats.items():
             if p["id"] in st:
-                r, v = st[p["id"]]
-                out_stats[t][p["id"]] = [round(r, 4), 1 if v >= hi else 2 if v >= lo else 3]
+                r, v, since = st[p["id"]]
+                out_stats[t][p["id"]] = [round(r, 4), 1 if v >= hi else 2 if v >= lo else 3] + ([since] if since else [])
     out = []
     for cat in cats:
         items = [[c["ticker"], c["name"], c.get("aliases", []), out_stats[c["ticker"]], 1 if c.get("stretch") else 0, first_day.get(c["ticker"], ""), 1 if c["ticker"] in relisted else 0]
