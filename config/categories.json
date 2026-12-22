@@ -36,7 +36,13 @@
    "Church's",
    "TGI Fridays",
    "Hooters",
-   "Denny's"
+   "Denny's",
+   "Dave's Hot Chicken",
+   "Quiznos",
+   "Smoothie King",
+   "Tropical Smoothie",
+   "Long John Silver's",
+   "Captain D's"
   ],
   "companies": [
    {
@@ -285,7 +291,10 @@
    "Lufthansa",
    "Virgin Atlantic",
    "MSC Cruises",
-   "Red Roof Inn"
+   "Red Roof Inn",
+   "Breeze Airways",
+   "Avelo",
+   "Amtrak"
   ],
   "companies": [
    {
@@ -538,7 +547,11 @@
    "Chanel",
    "Forever 21",
    "Fashion Nova",
-   "Lacoste"
+   "Lacoste",
+   "Brandy Melville",
+   "Spanx",
+   "Bombas",
+   "Dickies"
   ],
   "companies": [
    {
@@ -1200,7 +1213,10 @@
    "Joann",
    "Party City",
    "Neiman Marcus",
-   "Saks"
+   "Saks",
+   "Toys R Us",
+   "Kmart",
+   "RadioShack"
   ],
   "companies": [
    {
@@ -2423,7 +2439,11 @@
    "Jack Link's",
    "Peeps",
    "Jelly Belly",
-   "Ferrero Rocher"
+   "Ferrero Rocher",
+   "Ferrero",
+   "Kinder Bueno",
+   "Tic Tac",
+   "Feastables"
   ],
   "companies": [
    {
@@ -2676,7 +2696,10 @@
    "Liquid Death",
    "Tropicana",
    "Ocean Spray",
-   "Sunny D"
+   "Sunny D",
+   "Olipop",
+   "Spindrift",
+   "LMNT"
   ],
   "companies": [
    {
@@ -3197,7 +3220,10 @@
    "Databricks",
    "Scale AI",
    "Midjourney",
-   "DeepSeek"
+   "DeepSeek",
+   "ElevenLabs",
+   "Replit",
+   "Lovable"
   ],
   "companies": [
    {
@@ -5054,7 +5080,9 @@
    "Adyen",
    "Bilt",
    "Revolut",
-   "MoneyGram"
+   "MoneyGram",
+   "Plaid",
+   "Ramp"
   ],
   "companies": [
    {
@@ -5574,7 +5602,10 @@
    "Beanie Babies",
    "Radio Flyer",
    "Chicco",
-   "Cocomelon"
+   "Cocomelon",
+   "Toys R Us",
+   "Jellycat",
+   "Cards Against Humanity"
   ],
   "companies": [
    {
@@ -9700,7 +9731,8 @@
    "Bissell",
    "Dyson",
    "Libman",
-   "O-Cedar"
+   "O-Cedar",
+   "Scrub Daddy"
   ],
   "companies": [
    {
@@ -10403,7 +10435,8 @@
    "Tops",
    "H Mart",
    "The Fresh Market",
-   "Fresh Thyme"
+   "Fresh Thyme",
+   "Erewhon"
   ],
   "companies": [
    {
@@ -10565,7 +10598,8 @@
    "Wetzel's Pretzels",
    "Mrs. Fields",
    "Cold Stone",
-   "Lego Store"
+   "Lego Store",
+   "Brandy Melville"
   ],
   "companies": [
    {
@@ -11374,7 +11408,9 @@
    "Scheels",
    "Glock",
    "Sig Sauer",
-   "Browning"
+   "Browning",
+   "Owala",
+   "KOA"
   ],
   "companies": [
    {
@@ -11618,7 +11654,8 @@
    "Gymshark",
    "Alo",
    "Vuori",
-   "Optimum Nutrition"
+   "Optimum Nutrition",
+   "Fabletics"
   ],
   "companies": [
    {
@@ -12087,7 +12124,11 @@
    "PrizePicks",
    "Underdog",
    "Kalshi",
-   "Polymarket"
+   "Polymarket",
+   "Mohegan Sun",
+   "Foxwoods",
+   "Mega Millions",
+   "Powerball"
   ],
   "companies": [
    {
@@ -12259,7 +12300,9 @@
    "Dollywood",
    "Silver Dollar City",
    "Kalahari",
-   "Meow Wolf"
+   "Meow Wolf",
+   "SeatGeek",
+   "Medieval Times"
   ],
   "companies": [
    {
@@ -12927,8 +12970,7 @@
    "CapCut",
    "Clubhouse",
    "Patreon",
-   "OnlyFans",
-   "Vimeo"
+   "OnlyFans"
   ],
   "companies": [
    {
@@ -13091,6 +13133,20 @@
      "xai",
      "x ai",
      "grok"
+    ]
+   },
+   {
+    "ticker": "BSP",
+    "name": "Vimeo & Meetup (Bending Spoons)",
+    "aliases": [
+     "bending spoons",
+     "vimeo",
+     "evernote",
+     "wetransfer",
+     "we transfer",
+     "meetup",
+     "eventbrite",
+     "aol"
     ]
    }
   ],
@@ -13353,6 +13409,20 @@
     "aliases": [
      "bill",
      "bill com"
+    ]
+   },
+   {
+    "ticker": "BSP",
+    "name": "Evernote (Bending Spoons)",
+    "aliases": [
+     "bending spoons",
+     "vimeo",
+     "evernote",
+     "wetransfer",
+     "we transfer",
+     "meetup",
+     "eventbrite",
+     "aol"
     ]
    }
   ]
@@ -14294,7 +14364,14 @@
    "Bridgewater",
    "Two Sigma",
    "Renaissance",
-   "Bloomberg"
+   "Bloomberg",
+   "McKinsey",
+   "Bain",
+   "BCG",
+   "Deloitte",
+   "PwC",
+   "EY",
+   "KPMG"
   ],
   "companies": [
    {
@@ -15351,7 +15428,9 @@
    "Stanley",
    "Thermos",
    "Weber",
-   "NutriBullet"
+   "NutriBullet",
+   "HexClad",
+   "Sub-Zero"
   ],
   "companies": [
    {
@@ -16845,7 +16924,14 @@
    "Yogi",
    "Tazo",
    "Caribou Coffee",
-   "Tim Hortons Coffee"
+   "Tim Hortons Coffee",
+   "7 Brew",
+   "Philz",
+   "Gong Cha",
+   "Kung Fu Tea",
+   "Port City Java",
+   "HeyTea",
+   "Molly Tea"
   ],
   "companies": [
    {
@@ -18706,6 +18792,19 @@
     "ticker": "MAERSK-B.CO",
     "name": "Maersk",
     "aliases": []
+   },
+   {
+    "ticker": "BSP",
+    "name": "Bending Spoons",
+    "aliases": [
+     "vimeo",
+     "evernote",
+     "wetransfer",
+     "we transfer",
+     "meetup",
+     "eventbrite",
+     "aol"
+    ]
    }
   ]
  },
@@ -20773,6 +20872,19 @@
      "x energy",
      "xenergy"
     ]
+   },
+   {
+    "ticker": "BSP",
+    "name": "Bending Spoons",
+    "aliases": [
+     "vimeo",
+     "evernote",
+     "wetransfer",
+     "we transfer",
+     "meetup",
+     "eventbrite",
+     "aol"
+    ]
    }
   ],
   "group": "hard"
@@ -22763,7 +22875,8 @@
    "99 Ranch",
    "99 Cents Only",
    "23andMe",
-   "Baskin-Robbins 31"
+   "Baskin-Robbins 31",
+   "7 Brew"
   ],
   "companies": [
    {
@@ -23086,7 +23199,10 @@
    "Office Depot",
    "OfficeMax",
    "Cengage",
-   "PowerSchool"
+   "PowerSchool",
+   "Owala",
+   "IXL",
+   "Brandy Melville"
   ],
   "companies": [
    {
@@ -25031,7 +25147,8 @@
    "VSP",
    "EyeMed",
    "Aspen Dental",
-   "SmileDirectClub"
+   "SmileDirectClub",
+   "Gentle Monster"
   ],
   "companies": [
    {
@@ -27337,7 +27454,9 @@
    "Mozilla",
    "Linux",
    "ICANN",
-   "Wikipedia"
+   "Wikipedia",
+   "WordPress",
+   "DuckDuckGo"
   ],
   "companies": [
    {
