@@ -6913,7 +6913,9 @@
    {
     "ticker": "RKLB",
     "name": "Rocket Lab",
-    "aliases": [],
+    "aliases": [
+     "iridium"
+    ],
     "listed": "2021-08-25"
    },
    {
@@ -6975,11 +6977,6 @@
     "aliases": [
      "karman space"
     ]
-   },
-   {
-    "ticker": "IRDM",
-    "name": "Iridium",
-    "aliases": []
    },
    {
     "ticker": "VSAT",
@@ -8613,12 +8610,6 @@
    {
     "ticker": "GSAT",
     "name": "Globalstar",
-    "aliases": [],
-    "stretch": true
-   },
-   {
-    "ticker": "IRDM",
-    "name": "Iridium",
     "aliases": [],
     "stretch": true
    },
@@ -14381,7 +14372,8 @@
     "aliases": [
      "nyse",
      "new york stock exchange",
-     "intercontinental exchange"
+     "intercontinental exchange",
+     "marketaxess"
     ]
    },
    {
@@ -14447,11 +14439,6 @@
    {
     "ticker": "TW",
     "name": "Tradeweb",
-    "aliases": []
-   },
-   {
-    "ticker": "MKTX",
-    "name": "MarketAxess",
     "aliases": []
    },
    {
