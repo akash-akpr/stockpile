@@ -118,6 +118,10 @@ There are 108 categories. Each date plays 5 of them, looked up in the frozen sch
 
 The Vault plays the 5 most recent full calendar years one at a time, or all 5 together ("5 years"). The player picks one on the start screen, and each run draws 5 categories at random (a fresh random seed every run) from those with at least 8 priced answers in that period, at most one per `group`. Vault runs compare against simulated players on the same 5 categories, never save scores, and share as "I turned $10,000 into … in the Stockpile Vault (2023)". Prices are downloaded from 2020-01-01 and a period needs a close before it starts, so 2021 is the oldest year possible without fetching older prices.
 
+## Refresh
+
+A refresh comes back to the screen the tab was on: the start screen (Daily or Vault, with its year; once today's Daily is played its button reads "View results"), a round (the clock keeps running while the page reloads), a round recap or a result. The current screen and run are kept in `sessionStorage` (`hr_here`: this tab only, never sent). Opening the game afresh still starts at the Daily, or today's Daily result once it's played. See `here()` and `resume()` in `src/index.html`.
+
 ## How scoring works
 
 - **Return:** the adjusted close on the period's last trading day divided by the adjusted close just before it starts, minus 1. Splits and dividends are included. Stocks listed abroad are converted to US dollars first (see [Stocks listed abroad](#stocks-listed-abroad)).
