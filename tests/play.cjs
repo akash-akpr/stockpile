@@ -322,6 +322,10 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
    await p.screenshot({path:`${SHOTS}/end_bar_${w}.png`})}
   const lab=await p.evaluate(()=>{const y=document.querySelector('.dist .you').getBoundingClientRect(),h=[...document.querySelectorAll('#stage h3')].find(x=>x.textContent==='Where you landed').getBoundingClientRect();const d=document.querySelector('.dist').getBoundingClientRect();return {labelTop:Math.round(Math.min(y.top,d.top-6-y.height)),headingBottom:Math.round(h.bottom),l:Math.round(y.left),r:Math.round(y.right),iw:innerWidth}});
   ok(`${w}px "You" label clear of the heading (even on the tallest bar) and on screen`,lab.labelTop>=lab.headingBottom&&lab.l>=0&&lab.r<=lab.iw,JSON.stringify(lab));
+  // The median line stands where the axis numbers put it, and its label sits under it (nudged only at the edges).
+  const md=await p.evaluate(()=>{const R=q=>document.querySelector(q).getBoundingClientRect(),n=x=>+x.textContent.replace(/[^\d]/g,''),d=R('.dist'),m=R('.dist .med'),l=R('.medl span'),[lo,hi]=[...document.querySelectorAll('#cmp .axis span')].map(n),med=n(document.querySelector('.medl span'));
+   return {line:Math.round(m.left+m.width/2-d.left),want:Math.round((med-lo)/(hi-lo)*d.width),label:Math.round(l.left+l.width/2-d.left),w:Math.round(d.width),l:Math.round(l.left-d.left),r:Math.round(d.right-l.right)}});
+  ok(`${w}px median line and label at the median's place on the axis`,Math.abs(md.line-md.want)<=2&&Math.abs(md.label-Math.min(md.w-56,Math.max(56,md.line)))<=2&&md.l>=-1&&md.r>=-1,JSON.stringify(md));
   await p.locator('.lgr .all').first().click();await p.waitForTimeout(400);
   const so=await p.evaluate(()=>{const s=document.getElementById('sheet').getBoundingClientRect();return {l:Math.round(s.left),r:Math.round(s.right),sw:document.getElementById('sheet').scrollWidth,cw:document.getElementById('sheet').clientWidth,iw:innerWidth}});
   ok(`${w}px every-answer page fills the screen without sideways scroll`,so.l===0&&so.r===so.iw&&so.sw<=so.cw,JSON.stringify(so));
@@ -390,15 +394,20 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
   const save=()=>p.evaluate(()=>{const d=new Date(),day=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),e=[[],[],[],[],[]];
    localStorage.setItem('hr_daily',JSON.stringify({day,per:DATA.periods.find(x=>x.mode==='daily').id,bank:12345,broke:-1,picks:e,amt:e,at:e}))});
   // The saved Daily's rounds land first (1 s), the Vault's later (2.5 s): the order that used to corrupt the run.
-  await save();DAYDELAY=1000;VAULTDELAY=2500;await p.reload();
+  await save();DAYDELAY=1000;VAULTDELAY=2500;await p.goto(URL);
   ok('returning player: start button reads Loading… while the saved result loads',(await p.textContent('#go')).includes('Loading'));
   await p.click('#modes button[data-k=vault]');await p.click('#go');await p.waitForSelector('#q',{timeout:8000}).catch(()=>{});
   await p.waitForTimeout(1500);VAULTDELAY=0;
   const k=await p.textContent('#stage .k').catch(()=>''),bank=await p.textContent('#bank');
   ok('returning player: Vault started mid-restore is round 1 with $10,000, no Daily result over it',/^Round 1 of 5 · Vault/.test(k.trim())&&bank.includes('10,000')&&await p.locator('#q').count()===1&&await p.locator('#total').count()===0,`${k} | ${bank}`);
-  DAYDELAY=800;await p.goto(URL);await save();await p.reload();await p.waitForSelector('#total',{timeout:8000}).catch(()=>{});
+  DAYDELAY=800;await p.goto(URL);await save();await p.goto(URL);await p.waitForSelector('#total',{timeout:8000}).catch(()=>{});
   ok('returning player, hands off: the saved result reopens by itself',(await p.textContent('#total').catch(()=>'')).includes('12,345'));
-  DAYDELAY=0;await c.close()}
+  // From the result, go to the Daily start screen and refresh: it stays there, offering the result.
+  DAYDELAY=0;await p.click('#again');await p.click('#modes button[data-k=daily]');await p.reload();await p.waitForTimeout(500);
+  ok('refresh: Daily start screen stays once played, with View results',await p.locator('#total').count()===0&&(await p.textContent('#go')).trim()==='View results'&&await p.getAttribute('#modes button[data-k=daily]','aria-checked')==='true');
+  await p.click('#go');await p.waitForSelector('#total');await p.reload();await p.waitForSelector('#total',{timeout:5000}).catch(()=>{});
+  ok('refresh: Daily result comes back',(await p.textContent('#total').catch(()=>'')).includes('12,345'));
+  await c.close()}
  // Start in the Vault, then try to switch to Daily while its rounds load: the mode buttons are locked, so the
  // Vault run starts as a Vault run, and nothing is saved as today's Daily.
  {const c=await b.newContext({viewport:{width:1280,height:900}});const p=await c.newPage();await p.goto(URL);
@@ -409,6 +418,38 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
   const st={k:await p.textContent('#stage .k').catch(()=>'')};
   ok('loading: mode buttons locked while Start loads',locked);
   ok('loading: a mode tap mid-load doesn\'t change the run (Vault stays Vault)',/^Round 1 of 5 · Vault/.test(st.k.trim()),JSON.stringify(st));
+  await c.close()}
+ // Refresh comes back to the screen it left, in the Vault and mid-Daily; opening the page afresh starts at the Daily.
+ {const c=await b.newContext({viewport:{width:1280,height:900}});const p=await c.newPage();const er=[];p.on('pageerror',e=>er.push(String(e)));
+  // The fake clock hides how the page was loaded (reload or not); hand the page the browser's real answer.
+  await p.addInitScript(()=>{window.realNav=performance.getEntriesByType.bind(performance)});await p.clock.install();
+  await p.addInitScript(()=>{performance.getEntriesByType=window.realNav});await p.goto(URL);
+  const k=async()=>(await p.textContent('#stage .k')).trim(),bank=()=>p.textContent('#bank'),yr=vault[1][0];
+  const names=async()=>{const q=await p.textContent('h2.q');return dev.evaluate(([q,y])=>{const its=RAW.find(c=>c.q===q).items.filter(i=>i[3][y]);return its.filter(i=>i[3][y][0]>0).concat(its).slice(0,2).map(i=>i[1])},[q,await p.locator('#stage .k').textContent().then(t=>/Vault/.test(t))?yr:daily[0][0]])};
+  const guess=async()=>{for(const n of await names()){await p.fill('#q',n);await p.press('#q','Enter')}await p.clock.fastForward(1000)};
+  await p.click('#modes button[data-k=vault]');await p.click(`#pers button[data-k="${yr}"]`);await p.reload();
+  ok('refresh: Vault start screen keeps the Vault and its year',await p.getAttribute('#modes button[data-k=vault]','aria-checked')==='true'&&await p.getAttribute(`#pers button[data-k="${yr}"]`,'aria-checked')==='true');
+  const mid=async tag=>{await p.click('#go');await p.waitForSelector('#q');await guess();await p.clock.fastForward(9000);
+   const st=async()=>JSON.stringify([await k(),await p.textContent('h2.q'),await bank(),await p.$$eval('#chips .row',r=>r.map(x=>x.textContent))]);
+   const a=await st(),n=await p.locator('#chips .row').count();APICALLS=[];await p.reload();await p.clock.fastForward(200);const z=await st(),s=+await p.textContent('#secs');
+   ok(`refresh: ${tag} mid-round keeps the round, guesses and money`,n>0&&a===z,a+' vs '+z);
+   ok(`refresh: ${tag} clock keeps running`,s>0&&s<=20,String(s));
+   await p.clock.fastForward(31000);await p.waitForSelector('#nx');const r=await p.textContent('#stage');await p.reload();
+   ok(`refresh: ${tag} round recap comes back`,await p.locator('#nx').count()===1&&await p.textContent('#stage')===r)};
+  await mid('Vault');
+  for(let r=0;r<4;r++){await p.click('#nx');await p.clock.fastForward(31000);await p.waitForSelector('#nx')}
+  await p.click('#nx');await p.waitForSelector('#total');await p.clock.fastForward(2000);
+  const e=await p.textContent('#stage'),eb=await bank();await p.reload();
+  ok('refresh: Vault result comes back the same, with no Daily note',await p.locator('#total').count()===1&&await p.textContent('#stage')===e&&await bank()===eb&&await p.locator('#back').count()===0);
+  await p.click('#again');ok('refresh: Play again after a restored result works',await p.locator('#pers').count()===1&&await bank()==='$10,000');
+  await p.click('#modes button[data-k=daily]');await mid('Daily');
+  await p.click('#nx');await p.waitForSelector('#q');await p.evaluate(()=>{const o=JSON.parse(sessionStorage.getItem('hr_here'));o.t0-=60000;sessionStorage.setItem('hr_here',JSON.stringify(o))});await p.reload();
+  ok('refresh: a round whose time ran out while away goes to its recap',/^Round 2 of 5/.test(await k())&&await p.locator('#nx').count()===1);
+  await p.evaluate(()=>sessionStorage.setItem('hr_here','{"at":"play","mode":"vault","vper":"'+DATA.periods.find(x=>x.mode==='vault').id+'"}'));await p.reload();
+  ok('refresh: a broken save falls back to the Daily start screen',await p.locator('#go').count()===1&&await p.getAttribute('#modes button[data-k=daily]','aria-checked')==='true');
+  await p.click('#modes button[data-k=vault]');await p.goto('about:blank');await p.goto(URL);
+  ok('opening the page afresh starts at the Daily',await p.getAttribute('#modes button[data-k=daily]','aria-checked')==='true');
+  ok('refresh: no page errors',er.length===0,er.join(' | '));
   await c.close()}
  // After a monthly refresh, today's frozen day file still covers the old window: the date line and the rounds
  // follow the file's own period, not the page's.
