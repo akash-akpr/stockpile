@@ -24,11 +24,11 @@ There are two modes. **Daily**: everyone gets the same 5 categories each day, wi
 | `scripts/publish_keys.py` | Uploads `dist/keys/` to R2 (`keys/`) in the daily workflow: only new or changed files, and never a day that has started anywhere (UTC+14) once it's up. |
 | `scripts/data_guard.py` | The daily workflow's last data check before publishing: priced answers per category and period against main's answer key, impossible returns, and days left in the schedule. |
 | `worker/` | The Cloudflare Worker: usage events, share-link previews and the puzzle data endpoints `/api/day/` and `/api/vault/` (see `worker/README.md`). |
-| `scripts/build_page.py` | Writes `dist/index.html` (the public page: periods, name hashes, generic words and no-stock brand names only), and `dist/dev.html` and `dist/artifact.html` (the whole key inlined). |
+| `scripts/build_page.py` | Writes `dist/index.html` (the public page: periods, name hashes and generic words only), and `dist/dev.html` and `dist/artifact.html` (the whole key inlined). |
 | `scripts/validate_categories.py` | Checks the category config against downloaded prices: dead or delisted tickers, names or aliases that mean two companies in one round, and thin rounds. `--names` lists every ticker with Yahoo's name for it; `--no-prices` runs only the checks that don't need `data/raw/` (as CI does). Run after `make prices`; exits 1 on any FAIL. |
 | `scripts/analysis/balance.py` | Flags thin or lopsided rounds per category and period in `data/prompts.json` and compares returns and leverage with an older build. Run from the repo root after `make` (see below). |
 | `reports/balance/` | Saved balance reports. |
-| `dist/index.html` | The public page (not in git: `make` writes it, CI builds it). It carries no answers: each run's rounds come from the Worker (`/api/day/`, `/api/vault/`), so served from anywhere but stockpilegame.app it shows "Couldn't load today's set". It inlines only the periods and, for the cross-pool name check, hashes of every name (`DATA.pool`) plus the generic first words (`DATA.gen`) and the names of no-stock brands (`DATA.nsb`, not answers: "Nordstrom isn't a stock"). |
+| `dist/index.html` | The public page (not in git: `make` writes it, CI builds it). It carries no answers: each run's rounds come from the Worker (`/api/day/`, `/api/vault/`), so served from anywhere but stockpilegame.app it shows "Couldn't load today's set". It inlines only the periods and, for the cross-pool name check, hashes of every name (`DATA.pool`) plus the generic first words (`DATA.gen`). |
 | `dist/artifact.html` | The game with the whole answer key inlined and no dev panel, for running as a Claude artifact (which can't reach the Worker). Never deployed. |
 | `dist/dev.html` | The game with the whole answer key inlined, plus a dev panel. Not for players, never deployed. `make dev` serves it. |
 | `.github/workflows/checks.yml` | On every PR and push to main: the shrink guard against the base branch, the validator (`--no-prices`), the answer key against the pinned price snapshot (with the full validator; needs the Cloudflare R2 secrets), the page build and `tests/play.cjs`. |
@@ -117,6 +117,10 @@ There are 108 categories. Each date plays 5 of them, looked up in the frozen sch
 ## Vault
 
 The Vault plays the 5 most recent full calendar years one at a time, or all 5 together ("5 years"). The player picks one on the start screen, and each run draws 5 categories at random (a fresh random seed every run) from those with at least 8 priced answers in that period, at most one per `group`. Vault runs compare against simulated players on the same 5 categories, never save scores, and share as "I turned $10,000 into … in the Stockpile Vault (2023)". Prices are downloaded from 2020-01-01 and a period needs a close before it starts, so 2021 is the oldest year possible without fetching older prices.
+
+## Refresh
+
+A refresh comes back to the screen the tab was on: the start screen (Daily or Vault, with its year; once today's Daily is played its button reads "View results"), a round (the clock keeps running while the page reloads), a round recap or a result. The current screen and run are kept in `sessionStorage` (`hr_here`: this tab only, never sent). Opening the game afresh still starts at the Daily, or today's Daily result once it's played. See `here()` and `resume()` in `src/index.html`.
 
 ## How scoring works
 

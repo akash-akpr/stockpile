@@ -65,7 +65,7 @@ All five "Now" items from the 2026-12-17 review, in one PR.
 - **Related:** "Keep the answer key out of the page" (the frozen schedule
   is also what lets a server hand out one day at a time).
 
-### Keep the answer key out of the page *(Level (b): built, PRs #39, #41 and #46; the public repo still exposes the key)*
+### Keep the answer key out of the page *(Level (b): built, PRs #39, #41 and #47; the public repo still exposes the key)*
 
 - **Why:** `build_page.py` inlines all of `data/prompts.json` into the
   page: every one of the 108 categories, every accepted company with its
@@ -231,7 +231,7 @@ All five "Now" items from the 2026-12-17 review, in one PR.
   buyouts), or leave such companies out of that period.
 - **Effort:** small. **Who:** market-data, builder.
 
-### Hosted price store and a daily, automated data pipeline *(Daily publish built, PRs #45 and #46)*
+### Hosted price store and a daily, automated data pipeline *(Daily publish built, PRs #45 and #47)*
 
 - **Decided (user, 2026-12-20):** data goes live automatically when every
   check passes; code still goes through PRs. Store: R2.

@@ -89,12 +89,19 @@ input.bad{animation:shake .25s var(--out)}
 @keyframes trace{from{clip-path:inset(-8px 100% -8px -8px)}to{clip-path:inset(-8px -8px -8px -8px)}}
 @keyframes settle{from{opacity:0}}
 .row.mine{box-shadow:inset 6px 0 0 var(--fg);margin-left:-14px;padding-left:14px;background:color-mix(in srgb,var(--fg) 9%,transparent)}
+/* a 3x pick that pays: an ink frame and a light halo that pulses twice as the row lands, then stays faint.
+   The halo is cream on the round colour in light mode and the round colour on ink in dark mode. */
+.row.x3{--glow:light-dark(#fff6d2,var(--c));--ring:0 0 0 3px var(--fg);box-shadow:var(--ring),0 0 14px 3px var(--glow);margin:0 -10px;padding-inline:10px;position:relative;z-index:1}
+.row.mine.x3{box-shadow:inset 6px 0 0 var(--fg),var(--ring),0 0 14px 3px var(--glow);margin-left:-14px;padding-left:14px}
+@supports not (color:light-dark(#000,#fff)){.row.x3{--glow:#fff6d2}}
+.chips .row.x3{animation:in .2s var(--out),glow 1.1s var(--out)}
+@keyframes glow{0%{box-shadow:var(--ring),0 0 0 0 transparent}25%,75%{box-shadow:var(--ring),0 0 26px 8px var(--glow)}50%{box-shadow:var(--ring),0 0 10px 2px var(--glow)}}
 .lev{display:inline-block;white-space:nowrap;font:800 11px/1 var(--sans);padding:3px 4px;margin-left:7px;vertical-align:3px;box-shadow:inset 0 0 0 2px var(--fg)}
 .lev.l3{background:var(--fg);color:var(--bg)}
 .note .lev{margin-left:0;vertical-align:1px}
 .sum{display:flex;gap:10px 36px;flex-wrap:wrap;align-items:end;margin:18px 0 4px}
 .sum b{display:inline-block;font:800 clamp(52px,15vw,80px)/.9 var(--cond);font-variant-numeric:tabular-nums}
-.board{max-height:48vh;overflow:auto;margin:0 0 22px -14px;padding-left:14px}
+.board{max-height:48vh;overflow:auto;margin:0 -16px 22px -18px;padding:6px 16px 4px 18px}
 .note{font-size:14px;font-weight:500;margin:0 0 12px}
 #lerr{margin:10px 0 0}
 .big:focus{outline:none}
@@ -203,7 +210,7 @@ h2,h2.q{font-size:clamp(72px,7.4vw,200px)}
 .secs{font-size:clamp(180px,17vw,280px);margin-top:.12em}
 .play .clock{margin-top:0}
 input{font-size:clamp(28px,calc(3.2vw - 4px),40px);min-height:96px;padding:0 24px}
-.chips{max-height:calc(100dvh - 300px);overflow:auto}
+.chips{max-height:calc(100dvh - 300px);overflow:auto;margin:-6px -16px 0;padding:6px 16px 16px}
 .board{max-height:calc(100dvh - 200px)}
 .rh{font-size:30px}
 .sum b{font-size:clamp(72px,7vw,104px)}
@@ -288,6 +295,7 @@ function sfx(kind){if(!SND)return;const C=window.AudioContext||window.webkitAudi
     g.gain.setValueAtTime(0,t+at);g.gain.linearRampToValueAtTime(v,t+at+.006);g.gain.exponentialRampToValueAtTime(.0001,t+at+d);o.connect(g).connect(AC.out);o.start(t+at);o.stop(t+at+d+.02)};
   ({gain:()=>{n(784,0,.16,.22);n(1175,.07,.28,.2);n(2350,.07,.12,.03)},
     big:()=>{n(784,0,.14,.2);n(988,.06,.16,.2);n(1568,.12,.36,.2);n(3136,.12,.14,.03)},
+    triple:()=>{n(784,0,.1,.2);n(1047,.07,.1,.2);n(1319,.14,.1,.2);n(1568,.21,.45,.2);n(1976,.21,.45,.12);n(3136,.21,.18,.03)},
     loss:()=>{n(392,0,.16,.2,'triangle');n(294,.08,.26,.18,'triangle')},
     miss:()=>{n(180,0,.12,.22,'sine',120)},
     info:()=>{n(660,0,.1,.12,'triangle')},
@@ -364,17 +372,17 @@ function lev(a,b){if(Math.abs(a.length-b.length)>2)return 9;let pp=null,p=Array.
 // Every name, alias and ticker in the whole pool and every no-stock brand, each with its owners (tickers; '' for a brand).
 let POOLK=null;const poolKeys=()=>POOLK||(POOLK=(()=>{const m=new Map(),add=(k,t)=>{if(k){if(!m.has(k))m.set(k,new Set());m.get(k).add(t)}};
   RAW.forEach(p=>{p.items.forEach(it=>keys(it).forEach(k=>add(k,it[0])));(p.no_stock||[]).forEach(b=>add(norm(b),''))});return m})());
-// Every no-stock brand in the pool, by its normalised name, as players see it ("Nordstrom").
+// owners(q): null, or {has(ticker), nb} if q is exactly a name, alias, ticker or brand somewhere in the pool;
+// nb: q is only a no-stock brand (no company's name, alias or ticker anywhere).
+// The public page checks 32-bit hashes (DATA.pool), so about 1 guess in 140k collides; the worst case is a missed "Did you mean".
+// The public page ships no names, only DATA.pool: base-36 hash() of every pool key, of every key|ticker pair, and
+// of key| for each key that is only a no-stock brand (scripts/build_page.py), which answers the same three questions.
+let PH=null;
+function owners(q){if(FULL){const o=poolKeys().get(q);return o?{has:t=>o.has(t),nb:o.size===1&&o.has('')}:null}
+  const H=PH||(PH=new Set((DATA.pool||'').split(' ')));
+  return H.has(hash(q).toString(36))?{has:t=>!!t&&H.has(hash(q+'|'+t).toString(36)),nb:H.has(hash(q+'|').toString(36))}:null}
+// Every no-stock brand in the pool, by its normalised name, as players see it ("Nordstrom"). FULL builds only.
 let POOLNS=null;const poolNS=()=>POOLNS||(POOLNS=(()=>{const m=new Map();RAW.forEach(p=>(p.no_stock||[]).forEach(b=>{const k=norm(b);if(k&&!m.has(k))m.set(k,b)}));return m})());
-// owners(q): null, or {has(ticker), brand} if q is exactly a name, alias, ticker or brand somewhere in the pool;
-// brand is the brand's name as players see it when q is only a no-stock brand (no company has that name).
-// The public page ships no company names, only DATA.pool: base-36 hash() of every pool key and of every
-// key|ticker pair, space-separated (scripts/build_page.py), which answers the same questions, and DATA.nsb,
-// the brand-only names. 32-bit hashes: about 1 guess in 300k collides; the worst case is a missed "Did you mean".
-let PH=null,NSB=null;
-function owners(q){if(FULL){const o=poolKeys().get(q);return o?{has:t=>o.has(t),brand:o.size===1&&o.has('')?poolNS().get(q):null}:null}
-  const H=PH||(PH=new Set((DATA.pool||'').split(' '))),B=NSB||(NSB=new Map((DATA.nsb||[]).map(b=>[norm(b),b])));
-  return H.has(hash(q).toString(36))?{has:t=>H.has(hash(q+'|'+t).toString(36)),brand:B.get(q)||null}:null}
 // Matching is scoped to the current round: its companies (KEYS[S.i], tickers TICK[S.i]) and no-stock brands (NOSTOCK[S.i]).
 // Returns {i} for a company (i >= items.length means no prices this period), {i, ask:1} for a near miss to confirm
 // ("Did you mean…?"), {ns} for a no-stock brand of this round, {nb} for one listed in another round (a brand that is
@@ -387,7 +395,8 @@ function match(raw,K=KEYS[S.i],N=NOSTOCK[S.i],T=TICK[S.i]){
   let n=N.indexOf(q);if(n>=0)return {ns:n};
   const own=owners(q),r=near(q,K,N);
   if(own){if(r&&r.i!==undefined&&own.has(T[r.i]))return {i:r.i};
-    return own.brand?{nb:own.brand}:null}
+    // The public page has no brand names, so it shows the guess as typed, with a capital first letter.
+    if(!own.nb)return null;const t=raw.trim();return {nb:FULL?poolNS().get(q):t[0].toUpperCase()+t.slice(1)}}
   return r}
 // Everything short of an exact name: prefixes, extra words, short forms and typos.
 function near(q,K,N){
@@ -429,13 +438,14 @@ const ABC='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_';
 function spark(it){const p=it[6];if(!p)return '';const [lo,hi,s]=p,v=[...s].map(c=>lo+(hi-lo)*ABC.indexOf(c)/63);
   v[0]=1;v[v.length-1]=1+it[3];const a=Math.min(.9,...v),b=Math.max(1.1,...v),X=i=>+(i/(v.length-1)*100).toFixed(1),Y=x=>+(3+(b-x)/(b-a)*30).toFixed(1),n=v.length-1;
   return `<svg class="spark" viewBox="0 0 100 36" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="100" y1="${Y(1)}" y2="${Y(1)}"/><polyline points="${v.map((x,i)=>X(i)+','+Y(x)).join(' ')}"/><line class="end" x1="${X(n)}" x2="${X(n)}" y1="${Y(v[n])}" y2="${Y(v[n])}"/></svg>`}
-const row=(it,v,mine,y,sp)=>(sp=sp&&it[6],`<div class="row${mine?' mine':''}${sp?' sp tr':''}">${mine?'<span class="vh">Your pick: </span>':''}<span class="tk">${esc(it[0])}</span><span>${nm(it)}<small>${chg(it[3])}${y?' in '+esc(y):''}${it[5]?' · stretch':''}</small></span>${sp?spark(it):''}<em class="${Math.round(v)>=0?'w':'l'}">${sfmt(v)}</em></div>`);
+// x3: a 3x pick that paid, marked with a glow on a guess as it lands and on your own picks on the boards.
+const row=(it,v,mine,y,sp,x3=it[4]===3&&Math.round(v)>0&&(sp||mine))=>(sp=sp&&it[6],`<div class="row${mine?' mine':''}${sp?' sp tr':''}${x3?' x3':''}">${mine?'<span class="vh">Your pick: </span>':''}<span class="tk">${esc(it[0])}</span><span>${nm(it)}<small>${chg(it[3])}${y?' in '+esc(y):''}${it[5]?' · stretch':''}</small></span>${sp?spark(it):''}<em class="${Math.round(v)>=0?'w':'l'}">${sfmt(v)}</em></div>`);
 // The Daily's date line: the dates of today's fetched rounds once they're in, else the page's own.
 function dayLine(){const d=(DAYR[DAY]&&DAYR[DAY].period)||DAILY;return `Today's set · ${esc(DAY)}<br>Returns ${esc(dfmt(d.start))} – ${esc(dfmt(d.end))}`}
 const dfmt=s=>new Date(s+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
 const radios=(id,lab,opts,cur)=>`<div class="per" id="${id}" role="radiogroup" aria-label="${lab}">${opts.map(([k,t])=>`<button role="radio" aria-checked="${k===cur}" data-k="${k}" class="${k===cur?'on':''}">${esc(t)}</button>`).join('')}</div>`;
 function intro(){
-  scene(HOME);DAY=today();const V=MODE==='vault';
+  scene(HOME);DAY=today();here('intro');const V=MODE==='vault';
   $('stage').innerHTML=`<div class="intro"><div class="split"><div><h2>5 rounds.<br>30 seconds.</h2>
   <p class="tag">Name stocks fast. Get paid in real returns.</p></div>
   <div>${VAULT.length?radios('modes','Mode',[['daily','Daily'],['vault','Vault']],MODE):''}
@@ -462,10 +472,11 @@ function intro(){
     if(turn!==TURN)return;
     S=fresh();S.phase='play';GAME=LIVE?rid():'';ev('start',{d7:d7()});play()};}
 
-function play(){
-  const p=PROMPTS[S.i];S.picks[S.i]=S.picks[S.i]||[];S.amt[S.i]=S.amt[S.i]||[];S.at[S.i]=S.at[S.i]||[];left=SECS;scene(COL[S.i%COL.length]);
+// el: seconds already gone, when a refresh resumes this round (see resume()).
+function play(el=0){
+  const p=PROMPTS[S.i];S.picks[S.i]=S.picks[S.i]||[];S.amt[S.i]=S.amt[S.i]||[];S.at[S.i]=S.at[S.i]||[];left=SECS-el;scene(COL[S.i%COL.length]);
   $('stage').innerHTML=`<div class="play split"><div class="side"><p class="k">Round ${S.i+1} of ${PROMPTS.length} · ${MODE==='vault'?'Vault ':''}${esc(p.y)}</p>
-   <div class="qh"><p class="secs"><span id="secs">${SECS}</span><span class="vh"> seconds left</span></p>
+   <div class="qh"><p class="secs"><span id="secs">${Math.ceil(left)}</span><span class="vh"> seconds left</span></p>
    <h2 class="q">${esc(p.q)}</h2></div>
    ${p.rule?`<p class="rule">${esc(p.rule)}</p>`:''}</div>
    <div><div class="clock"><i id="bar"></i></div>
@@ -474,7 +485,7 @@ function play(){
    <div class="chips" id="chips"></div></div></div>`;
   $('q').focus();
   $('f').onsubmit=e=>{e.preventDefault();submit()};
-  const t0=performance.now();clearInterval(timer);
+  const t0=performance.now()-el*1000;T0=Date.now()-el*1000;clearInterval(timer);here('play');
   timer=setInterval(()=>{left=Math.max(0,SECS-(performance.now()-t0)/1000);const lo=left<6;$('bar').style.transform=`scaleX(${left/SECS})`;$('secs').parentNode.className='secs'+(lo?' low':'');$('secs').textContent=Math.ceil(left);if(left<=0){clearInterval(timer);roundEnd()}},100);
 }
 function submit(){
@@ -502,9 +513,10 @@ function take(i){
   if(S.picks[S.i].includes(i)||S.bank<=0)return;
   const g=Math.max(pnl(it),-S.bank);S.picks[S.i].push(i);S.amt[S.i].push(g);S.at[S.i].push(+(SECS-left).toFixed(1));S.bank+=g;m.textContent='';
   // One trace at a time: a new guess jumps the one still playing to its end.
-  document.querySelectorAll('#chips .tr').forEach(e=>e.classList.remove('tr'));clearTimeout(tickT);tickT=setTimeout(tick,CALM.matches?0:440);if(S.bank>0)sfx(g>=STAKE?'big':g>=0?'gain':'loss');
+  document.querySelectorAll('#chips .tr').forEach(e=>e.classList.remove('tr'));clearTimeout(tickT);tickT=setTimeout(tick,CALM.matches?0:440);if(S.bank>0)sfx(it[4]===3&&Math.round(g)>0?'triple':g>=STAKE?'big':g>=0?'gain':'loss');
   $('chips').insertAdjacentHTML('afterbegin',row(it,g,false,PROMPTS[S.i].yin,true));
   if(S.bank<=0)broke();
+  here('play');
 }
 // Out of money: stop the clock, say so, then go straight to the results.
 function broke(){
@@ -513,10 +525,11 @@ function broke(){
   $('msg').textContent="You're out of money. This run is over.";
   setTimeout(()=>{if(S.phase==='end'&&S.broke>=0)end()},1600);
 }
-function roundEnd(){ASK=null;
+// back: a refresh reopening this screen (the round event was already sent).
+function roundEnd(back){ASK=null;
   const p=PROMPTS[S.i],mine=S.picks[S.i],g=roundTot(S.i);
   const last=S.i===PROMPTS.length-1;
-  ev('round',{r:S.i+1,cat:p.id,n:mine.length,g:Math.round(g)});
+  if(!back)ev('round',{r:S.i+1,cat:p.id,n:mine.length,g:Math.round(g)});
   const board=p.items.map((it,i)=>[it,i,pnl(it)]).sort((a,b)=>b[2]-a[2]);
   $('stage').innerHTML=`<div class="split"><div class="side"><p class="k">Round ${S.i+1} of ${PROMPTS.length} · ${esc(p.y)} · time's up</p>
    <h2 style="margin-top:10px">${esc(p.q)}</h2>
@@ -525,7 +538,7 @@ function roundEnd(){ASK=null;
    <div><h3>Every answer, best to worst</h3>
    <p class="note">A bar on the left marks your picks. <span class="lev l3">3×</span> marks the deep cuts.</p>
    <div class="board" tabindex="0" role="region" aria-label="Every answer">${board.map(([it,i,v])=>row(it,v,mine.includes(i))).join('')}</div></div></div>`;
-  $('nx').onclick=()=>{if(last){S.phase='end';end()}else{S.i++;play()}};$('nx').focus();
+  $('nx').onclick=()=>{if(last){S.phase='end';end()}else{S.i++;play()}};$('nx').focus();here('round');
 }
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const W={1:8,2:3,3:1};
@@ -637,8 +650,30 @@ async function loadRun(){try{const o=JSON.parse(localStorage.getItem(SAVE)||'nul
   const picks=o.picks.map((p,k)=>(Array.isArray(p)?p:[]).map(t=>PROMPTS[k].items.findIndex(it=>it[0]===t)));
   if(picks.some((p,k)=>p.includes(-1)||p.length!==(o.amt[k]||[]).length))return false;
   S={...fresh(),i:o.broke>=0?o.broke:PROMPTS.length-1,bank:o.bank,broke:o.broke,picks,amt:o.amt,at:o.at,phase:'end'};return true}catch(e){if(e&&e.net)throw e;return false}}
+// The screen this tab is on, so a refresh comes back to it. sessionStorage: this tab only, never sent anywhere.
+// Opening the game afresh (a link, a new tab) still starts at the Daily. T0: when the current round's clock started.
+const HERE='hr_here';let T0=0;
+function here(at){try{sessionStorage.setItem(HERE,JSON.stringify({at,mode:MODE,vper:VPER,...(at==='intro'?{}:{seed:VSEED,day:DAY,per:PER,gm:GAME,t0:T0,s:S,rounds:PROMPTS})}))}
+  catch(e){try{sessionStorage.removeItem(HERE)}catch(e){}}}
+// After a refresh: redraw that screen and return true; false means start as usual. Rounds come from the save, so
+// nothing is fetched and a Vault run keeps its categories. A round's clock keeps running while the page reloads.
+// The Daily's result is left to the usual start (hr_daily), as is a Daily run from another day.
+function resume(){try{const n=performance.getEntriesByType('navigation')[0];if(!n||!['reload','back_forward'].includes(n.type))return false;
+  const o=JSON.parse(sessionStorage.getItem(HERE)||'null'),V=!!o&&o.mode==='vault';
+  if(!o||(V?!VAULT.some(p=>p.id===o.vper):o.at!=='intro'&&(o.day!==today()||o.at==='end')))return false;
+  MODE=V?'vault':'daily';if(V)VPER=o.vper;
+  if(o.at==='intro'){intro();return true}
+  VSEED=o.seed;DAY=o.day;GAME=o.gm;const p=o.rounds[0];setRounds(o.rounds,o.per,{id:o.per,start:p.start,end:p.end,phrase:p.yin});
+  S={...fresh(),...o.s};shown=S.bank;$('bank').textContent=fmt(S.bank);
+  const el=Math.max(0,(Date.now()-o.t0)/1000);
+  // Refreshed in the moment between going broke and the result: finish the run properly.
+  if(o.at==='end'||S.broke>=0)end(o.at==='end');
+  else if(o.at==='round')roundEnd(true);
+  else if(el>=SECS)roundEnd();
+  else{play(el);$('chips').innerHTML=S.picks[S.i].map((i,j)=>row(PROMPTS[S.i].items[i],S.amt[S.i][j],false,PROMPTS[S.i].yin,true).replace(' sp tr',' sp')).reverse().join('')}
+  return true}catch(e){clearInterval(timer);MODE='daily';S=fresh();shown=START;$('bank').textContent=fmt(START);return false}}
 let CMP=null;
-// back: reopening today's saved Daily run (no finish event, no second score record).
+// back: reopening today's saved Daily run, or any result after a refresh (no finish event, no second score record).
 function end(back){
   scene(HOME);
   const c=cmp(CROWD,false);CMP=c;
@@ -649,7 +684,7 @@ function end(back){
    <p class="big" id="total" tabindex="-1" style="--n:${fmt(S.bank).length}">${fmt(S.bank)}</p>
    <p class="lead" id="lead" aria-live="polite">${esc(c.lead)}</p>
    ${S.broke>=0?`<p class="note"><strong>${brokeTxt()}.</strong> The run ended there.</p>`:''}
-   ${back?`<p class="note" id="back">You've played today's set. A new one starts at midnight.</p>`:''}
+   ${back&&MODE==='daily'?`<p class="note" id="back">You've played today's set. A new one starts at midnight.</p>`:''}
    <div id="cmp">${c.html}</div>
    <div class="btns"><button class="p" id="share">Share</button><button id="again">${vaultNext?'Play the Vault':'Play again'}</button></div></div>
    <div class="main"><h3>Your money by round</h3>
@@ -663,19 +698,20 @@ function end(back){
   $('share').onclick=share;$('share2').onclick=share;
   $('again').onclick=()=>{TURN++;ev('again');if(vaultNext)MODE='vault';closeSheet(true);clearTimeout(tickT);cancelAnimationFrame(raf);S=fresh();shown=START;$('bank').textContent=fmt(START);intro()};
   const to=new Promise(r=>setTimeout(()=>r(null),10000));
-  $('total').focus();
+  $('total').focus();here('end');
   const run=S;Promise.race([back?realScores(S.bank,true):realScores(S.bank),to]).then(v=>{if(run!==S)return;if(v&&v.length>=REAL_MIN&&$('cmp')){const r=cmp(v,true);CMP=r;$('cmp').innerHTML=r.html;$('lead').textContent=r.lead}else if(v&&$('cmp')){const n=$('cmp').querySelector('.note');if(n)n.textContent+=` ${v.length} so far.`}}).catch(()=>{});
 }
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1800)}
 /*__DEV__*/
-// Today's Daily already finished on this device: fetch its rounds, then reopen it, unless the player has done
+// A refresh goes back to the screen it left (resume). Otherwise, today's Daily already finished on this device: fetch its rounds, then reopen it, unless the player has done
 // anything meanwhile (TURN moved). The fetch is the only wait: loadRun() then finds the rounds cached and runs
 // with no gap a click could land in. Meanwhile the button reads "Loading…"; if the fetch fails it's usable again.
-intro();if(doneToday()){const t=TURN,g=$('go'),idle=()=>{if(g===$('go')&&t===TURN){g.disabled=false;g.textContent='View results'}};g.disabled=true;g.textContent='Loading…';
+const BACK=resume();if(!BACK)intro();
+if(!BACK&&doneToday()){const t=TURN,g=$('go'),idle=()=>{if(g===$('go')&&t===TURN){g.disabled=false;g.textContent='View results'}};g.disabled=true;g.textContent='Loading…';
   (FULL?Promise.resolve():getDay(DAY)).then(async()=>{
     if(t!==TURN)return;if(await loadRun()&&t===TURN){shown=S.bank;$('bank').textContent=fmt(S.bank);end(true)}else idle()}).catch(idle)}
 // Fetch today's rounds early so the date line shows the dates they really cover (see setRounds).
-else if(!FULL)getDay(DAY).then(()=>{const e=document.querySelector('.k.day');if(e&&MODE==='daily')e.innerHTML=dayLine()}).catch(()=>{});
+else if(!FULL)getDay(today()).then(()=>{const e=document.querySelector('.k.day');if(e&&MODE==='daily')e.innerHTML=dayLine()}).catch(()=>{});
 }
 </script>
 </body>
