@@ -464,7 +464,7 @@ const radios=(id,lab,opts,cur)=>`<div class="per" id="${id}" role="radiogroup" a
 function intro(){
   scene(HOME);DAY=today();here('intro');const V=MODE==='vault';
   $('stage').innerHTML=`<div class="intro"><div class="split"><div><h2>5 rounds.<br>30 seconds.</h2>
-  <p class="tag">Name stocks fast. Get paid in real returns.</p></div>
+  <p class="tag">Name stocks fast. Get paid in returns.</p></div>
   <div>${VAULT.length?radios('modes','Mode',[['daily','Daily'],['vault','Vault']],MODE):''}
   <ol class="rules">
    <li><b>1</b><span>Each round names a category, like <strong>Restaurant chains</strong>. ${V?'The Vault deals 5 random categories every run, with returns for the year you pick below.':'Everyone gets the same 5 categories each day, with returns over the last 12 months.'}</span></li>
