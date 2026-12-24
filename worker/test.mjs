@@ -51,6 +51,19 @@ ok('bad link: redirect to the game', res.status === 302 && res.headers.get('loca
 res = await worker.fetch(new Request('https://stockpilegame.app/r/' + samples.win, { method: 'POST' }), {}, ctx);
 ok('POST link: 405', res.status === 405);
 
+// The weekly email's unsubscribe link (report.js).
+{
+  const K = 'ab'.repeat(24), store = new Map([['report/key', K]]);
+  const KEYS = { get: async k => (store.has(k) ? { text: async () => store.get(k) } : null), put: async (k, v) => { store.set(k, v); } };
+  const hit = (q, method = 'GET', e = { KEYS }) => worker.fetch(new Request('https://stockpilegame.app/api/report/unsubscribe' + q, { method }), e, ctx);
+  ok('unsubscribe: wrong or missing key refused', (await hit('?k=' + 'cd'.repeat(24), 'POST')).status === 404 && (await hit('', 'POST')).status === 404 && !store.has('report/unsubscribed'));
+  ok('unsubscribe: no key set yet refuses', (await hit('?k=' + K, 'POST', { KEYS: { get: async () => null } })).status === 404);
+  const r = await hit('?k=' + K);
+  ok('unsubscribe: opening the link only asks', r.status === 200 && (await r.text()).includes('<form method="post">') && !store.has('report/unsubscribed'));
+  ok('unsubscribe: the button turns it off', (await hit('?k=' + K, 'POST')).status === 200 && store.has('report/unsubscribed'));
+  ok('unsubscribe: other methods 405', (await hit('?k=' + K, 'PUT')).status === 405);
+}
+
 // Usage events: what the Worker keeps from a beacon.
 const rows = [];
 const env = { EVENTS: { writeDataPoint: d => rows.push(d) } };

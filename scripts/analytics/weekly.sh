@@ -11,5 +11,7 @@ if python3 scripts/analytics/misses.py --days 7 && python3 scripts/analytics/das
 else
   msg="Failed: see reports/analytics/weekly.log"
 fi
+# The emailed rundown (docs/development.md "Weekly email"): skipped if not set up or unsubscribed.
+python3 scripts/analytics/weekly_email.py --scheduled || msg="$msg. Email failed: see reports/analytics/weekly.log"
 echo "$msg"
 osascript -e "display notification \"$msg\" with title \"Stockpile weekly report\"" 2>/dev/null || true
