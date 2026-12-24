@@ -106,6 +106,8 @@ def load(t):
         return None
     r = res[0]
     q = r["indicators"]
+    if not r.get("timestamp") or not q.get("adjclose"):  # a dead ticker can come back with no prices at all
+        return None
     adj, close, vol = q["adjclose"][0]["adjclose"], q["quote"][0]["close"], q["quote"][0]["volume"]
     iso, unit = fx.unit(r["meta"].get("currency"))
     if iso == "USD" and unit == 1:

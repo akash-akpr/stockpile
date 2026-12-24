@@ -26,9 +26,10 @@ down. Reviewer is the last gate before merge; game-balance does statistics no
 test can check, and runs rarely.
 Ask the user before republishing the live game or changing scoring rules.
 One exception (user decision 2026-12-20): `.github/workflows/daily-publish.yml`
-publishes fresh puzzle data (prices, day and Vault files in R2) on its own
-when every check passes. It never changes the page or git; code still goes
-through PRs.
+publishes fresh puzzle data (prices, day and Vault files in R2) on its own when
+its checks pass. A few bad stocks are left out, and a problem only in past
+years holds back just the Vault files (user decision 2026-12-24). It never
+changes the page or git; code still goes through PRs.
 
 ## Conventions
 

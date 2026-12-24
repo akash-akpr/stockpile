@@ -4,6 +4,7 @@ Run after `make prices`, from the repo root:
   python3 scripts/validate_categories.py            # problems only; exit 1 if any FAIL
   python3 scripts/validate_categories.py --names    # also list every ticker with Yahoo's name for it
   python3 scripts/validate_categories.py --no-prices  # config checks only, no data/raw/ needed (CI)
+  python3 scripts/validate_categories.py --daily      # the daily publish: a few bad stocks don't stop it
 
 FAIL (must fix before merging):
   - no price file, or Yahoo returned no data (wrong or dead ticker)
@@ -18,6 +19,9 @@ WARN (look at it):
   - a category with fewer than 8 playable core answers in some period (thin round)
 --no-prices skips every check that reads prices (no price data, stale prices, no stats,
 thin rounds) and runs the rest.
+--daily prints SKIP, not FAIL, for a stock with no usable prices (dead, delisted, no exchange
+rate): the build leaves it out by itself, so one stock can't stop the daily publish. More than
+MAX_SKIP of them is a FAIL, as is any config mistake or a stale exchange rate.
 --names prints ticker, Yahoo long name and our display names, so a person can confirm
 each ticker is the company we mean.
 """
@@ -31,6 +35,7 @@ import fx  # exchange rates for stocks priced abroad
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 STALE_DAYS = 10
+MAX_SKIP = 10  # --daily: more bad stocks than this means Yahoo is broken, not the stocks
 # Brands that share a name with a different listed company or brand elsewhere. Matching only
 # looks at the current round, so these are fine: Prime drink vs Amazon Prime, Pandora jewelry vs
 # Pandora radio, Stanley cups vs Stanley tools, The Atlantic magazine vs Atlantic Records,
@@ -69,6 +74,14 @@ def main():
     end = max(p["end"] for p in periods)
     stale = (datetime.date.fromisoformat(end) - datetime.timedelta(days=STALE_DAYS)).isoformat()
     fails, warns = [], []
+    daily, skips = "--daily" in sys.argv, {}  # skips: ticker -> why it's left out (--daily only)
+
+    def stock(t, why):
+        if daily:
+            skips[t] = why
+        else:
+            fails.append(f"{t}: {why}")
+
     ids = [c["id"] for c in cats]
     for i in {i for i in ids if ids.count(i) > 1}:
         fails.append(f"duplicate category id {i}")
@@ -80,18 +93,20 @@ def main():
     for t in sorted(names) if prices else []:
         m = info[t] = meta(t)
         if m is None:
-            fails.append(f"{t}: no price data (wrong or dead ticker?) used as {sorted(names[t])}")
+            stock(t, f"no price data (wrong or dead ticker?) used as {sorted(names[t])}")
         elif m["last"] < stale:
-            fails.append(f"{t}: prices stop {m['last']} (delisted or acquired?) Yahoo: {m['name']}")
+            stock(t, f"prices stop {m['last']} (delisted or acquired?) Yahoo: {m['name']}")
         else:
             d = load(t)
             if d is None:
-                fails.append(f"{t}: prices can't be loaded (missing exchange rate? run make prices) Yahoo: {m['name']}")
+                stock(t, f"prices can't be loaded (missing exchange rate? run make prices) Yahoo: {m['name']}")
             lst = {co.get("listed", "") for c in cats for co in c["companies"] if co["ticker"] == t}
             if len(lst) == 1 and d and not any(period_stats(d, p["start"], p["end"], max(lst)) for p in periods):
-                fails.append(f"{t}: no stats in any period, the build drops it (first price {m['first']}) used as {sorted(names[t])}")
+                stock(t, f"no stats in any period, the build drops it (first price {m['first']}) used as {sorted(names[t])}")
     for r in sorted(fx.needed(ROOT / "data/raw", names)) if prices else []:
         m = meta(r)
+        if m is None and daily:
+            continue  # its stocks can't be loaded, so each is already in skips
         if m is None:
             fails.append(f"{r}: exchange rate missing, needed by stocks priced abroad (run make prices)")
         elif m["last"] < stale:
@@ -152,9 +167,13 @@ def main():
         print()
     for w in warns:
         print("WARN", w)
+    for t, why in sorted(skips.items()):
+        print(f"SKIP {t}: {why}")
+    if len(skips) > MAX_SKIP:
+        fails.append(f"{len(skips)} stocks have no usable prices (at most {MAX_SKIP} can be left out)")
     for f in fails:
         print("FAIL", f)
-    print(("" if prices else "config only (--no-prices): ") + f"{len(cats)} categories, {len(names)} tickers: {len(fails)} FAIL, {len(warns)} WARN")
+    print(("" if prices else "config only (--no-prices): ") + f"{len(cats)} categories, {len(names)} tickers: {len(fails)} FAIL, {len(warns)} WARN" + (f", {len(skips)} SKIP" if daily else ""))
     sys.exit(1 if fails else 0)
 
 

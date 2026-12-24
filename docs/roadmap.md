@@ -251,7 +251,12 @@ All five "Now" items from the 2026-12-17 review, in one PR.
   published day file is itself the record). The freeze rule now matches the
   Worker: a day locks once it has started anywhere (UTC+14), so the Daily
   is built from prices about two days old.
-- **Still open:** "prices through <date>" on the page; a fallback price
+- **Changed 2026-12-24 (user decision):** one stock can no longer stop the
+  publish. Bad stocks are left out, a problem only in past years holds back
+  just the Vault files, both are reported in a GitHub issue, and the run is
+  retried twice a day.
+- **Still open:** an on-time start from our Worker instead of GitHub's late
+  scheduler; "prices through <date>" on the page; a fallback price
   source if Yahoo blocks us.
 
 Original proposal:
