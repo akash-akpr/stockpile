@@ -22,15 +22,15 @@ Check:
   changed with it.
 - Page safety: text from data or input goes through esc(); no innerHTML with
   raw input; no external scripts, trackers or third-party requests; nothing
-  secret committed (data/raw/ stays git-ignored). The allowed calls are
-  `fetch` of same-origin `/api/day/<date>` and `/api/vault/<period>` (puzzle
-  data; dist/index.html must inline no answers, schedule or names, only
-  DATA.periods, DATA.pool hashes and DATA.gen) and sendBeacon to
-  same-origin `/api/event`, gated on the stockpilegame.app
-  host: check it sends only the fields CLAUDE.md allows (the random
-  `hr_uid` player ID, the per-game ID, and at most 40 characters of guess
-  text on `guess` events), no cookies or other player input, and that a
-  failed send or a localStorage error can't break the game. The owner
+  secret committed (data/raw/ stays git-ignored). The page may
+  call only our own Worker under `/api/`, by the rules in CLAUDE.md
+  Conventions: check each call against them and against its entry in
+  worker/README.md. A new endpoint needs an entry; anything new sent or kept
+  about a player needs the owner's OK. Events and runs are gated on the
+  stockpilegame.app host, no cookies, typed text (at most 40 characters) only
+  on `guess` events, the player ID never in an address, and a failed call or
+  a localStorage error can't break the game. dist/index.html must inline no
+  answers, schedule or names (scripts/check_public_page.py). The owner
   decided on 2026-12-20 that players don't need a notice for this, and that
   guess text is kept on every outcome; don't block on either.
 - Honesty: the page never presents simulated players as real ones, never

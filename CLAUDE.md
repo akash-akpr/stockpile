@@ -40,8 +40,9 @@ changes the page or git; code still goes through PRs.
   (docs/development.md "Price snapshot").
 - The page stays one self-contained HTML file, with no third-party requests: no
   external scripts, fonts or trackers. It may call our own Worker under
-  `/api/`, and nothing else. Every endpoint is documented in worker/README.md:
-  what is sent, kept and returned. Ask the user before sending or keeping
+  `/api/`, and nothing else (user decision 2026-12-24, replacing a list of
+  exceptions). Every endpoint is documented in worker/README.md: what is sent,
+  kept and returned. Ask the user before sending or keeping
   anything new about a player. For all of them:
   - A failed call never breaks the game; the page says so when the player is
     waiting on it.
