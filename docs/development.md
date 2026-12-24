@@ -185,6 +185,30 @@ Analytics: Read adds traffic) in the environment or in
 so `reports/analytics/` is git-ignored: keep it on your machine and don't
 publish it. Options: `make dashboard ARGS="--days 30 --no-open"`.
 
+### Weekly email
+
+The same Monday job then runs `scripts/analytics/weekly_email.py`, which emails
+the maintainer the last 7 full days against the 7 before: players, games,
+finishes, shares, hardest rounds and top misses. It has typed guesses but no
+player IDs. It goes through Cloudflare Email Sending, which is free to a verified
+address. The Mac has to be on; a job missed while it sleeps runs when it wakes.
+
+Set up once:
+
+1. Cloudflare dashboard, Email Service: onboard `stockpilegame.app` under Email
+   Sending (it adds DNS records on `cf-bounce` and `_dmarc`), and add your address
+   as a destination address, then click the link Cloudflare emails you.
+2. Create an API token that can send email.
+3. Put both in `~/.config/stockpile/report.env` (chmod 600), never in the repo:
+   `REPORT_TO=<your address>` and `CF_EMAIL_TOKEN=<token>`.
+4. Deploy the Worker (`worker/README.md`), so the unsubscribe link works.
+5. `make weekly-email` sends one now; `ARGS=--preview` only writes it to a file.
+
+**Unsubscribe:** use the link in any email, your mail app's own Unsubscribe
+button, or `make weekly-email ARGS=--off`. `ARGS=--on` starts it again. The
+switch is the R2 object `report/unsubscribed`; if the script can't check it,
+it doesn't send. The local reports still run.
+
 ## Stocks listed abroad
 
 Most of the pool trades on US exchanges. About 100 well-known companies that don't (Nestlé, LVMH, Samsung, Nintendo, Hyundai, Inditex (Zara)) use their home listing, written as Yahoo spells it: `NESN.SW`, `MC.PA`, `005930.KS`, `7974.T`. Their US over-the-counter tickers (NSRGY and the like) trade a tenth as much or less, so ranked by dollar volume nearly all of them would be 3x, Nestlé included. A company whose only listing is a US over-the-counter ticker (Luckin Coffee, LKNCY) uses that.

@@ -9,6 +9,7 @@
 // fields below are kept. Anything else is dropped.
 import { handle as share } from './share.js';
 import { handle as puzzle } from './puzzle.js';
+import { handle as report } from './report.js';
 
 const TYPES = new Set(['start', 'round', 'guess', 'finish', 'share', 'again']);
 const ORIGIN = 'https://stockpilegame.app';
@@ -48,6 +49,7 @@ export default {
     const url = new URL(req.url);
     if (url.pathname.startsWith('/r/')) return share(req, ctx);
     if (url.pathname.startsWith('/api/day/') || url.pathname.startsWith('/api/vault/')) return puzzle(req, env);
+    if (url.pathname.startsWith('/api/report/')) return report(req, env);
     if (url.pathname !== '/api/event') return new Response('Not found', { status: 404 });
     if (req.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } });
     const origin = req.headers.get('Origin');
