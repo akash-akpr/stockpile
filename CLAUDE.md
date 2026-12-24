@@ -53,8 +53,8 @@ changes the page or git; code still goes through PRs.
   ID kept in localStorage (no cookie, no IP, no account) and a per-game ID,
   and `guess` events carry what the player typed, cut to 40 characters
   (decided 2026-12-20). A failed send never affects the game. dev.html, local
-  serving and tests/play.cjs send nothing. See docs/roadmap.md "Usage
-  analytics".
+  serving and tests/play.cjs send nothing. See worker/README.md "Usage
+  events".
   Share links (`stockpilegame.app/r/...`) are not requests from the page: the
   player sends them. They carry only the result as numbers and our period ids,
   never company names, typed text or an ID; our Worker draws the preview card
