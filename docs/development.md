@@ -166,7 +166,7 @@ PR names only what it adds, never the report. Options:
 
 `scripts/analytics/weekly.sh` runs `misses.py` and `dashboard.py --no-open`
 and posts a macOS notification. A LaunchAgent on the maintainer's Mac runs it
-from the main checkout every Monday at 9:07, logging to
+from the main checkout every Sunday at 9:07, logging to
 `reports/analytics/weekly.log`:
 
 ```sh
@@ -176,7 +176,7 @@ launchctl bootout gui/$(id -u)/app.stockpilegame.weekly                         
 ```
 
 The plist runs `/bin/sh <checkout>/scripts/analytics/weekly.sh` with
-`StartCalendarInterval` Weekday 1, Hour 9, Minute 7. It needs the credentials
+`StartCalendarInterval` Weekday 0, Hour 9, Minute 7. It needs the credentials
 in `~/.config/stockpile/cf.env`, which stay on that machine.
 
 It needs `CF_ACCOUNT_ID` and `CF_API_TOKEN` (Account Analytics: Read; Zone
@@ -184,6 +184,32 @@ Analytics: Read adds traffic) in the environment or in
 `~/.config/stockpile/cf.env`. The output holds player IDs and typed guesses,
 so `reports/analytics/` is git-ignored: keep it on your machine and don't
 publish it. Options: `make dashboard ARGS="--days 30 --no-open"`.
+
+### Weekly email
+
+The same Sunday job then runs `scripts/analytics/weekly_email.py`, which emails
+the maintainer the last 7 full days against the 7 before: players, games,
+finishes, shares, hardest rounds and top misses. It has typed guesses but no
+player IDs; unlike the dashboard, those guesses leave the Mac for your inbox.
+It goes through Cloudflare Email Sending, which is free to a verified
+address. The Mac has to be on; a job missed while it sleeps runs when it wakes.
+
+Set up once:
+
+1. Cloudflare dashboard, Email Service: onboard `stockpilegame.app` under Email
+   Sending (it adds DNS records on `cf-bounce` and `_dmarc`), and add your address
+   as a destination address, then click the link Cloudflare emails you.
+2. Create an API token with Email Sending: Edit. The `CF_API_TOKEN` in `cf.env` also
+   needs R2 edit on the `stockpile-data` bucket, to read and set the unsubscribe switch.
+3. Put both in `~/.config/stockpile/report.env` (chmod 600), never in the repo:
+   `REPORT_TO=<your address>` and `CF_EMAIL_TOKEN=<token>`.
+4. Deploy the Worker (`worker/README.md`), so the unsubscribe link works.
+5. `make weekly-email` sends one now; `ARGS=--preview` only writes it to a file.
+
+**Unsubscribe:** use the link in any email, your mail app's own Unsubscribe
+button, or `make weekly-email ARGS=--off`. `ARGS=--on` starts it again. The
+switch is the R2 object `report/unsubscribed`; if the script can't check it,
+it doesn't send. The local reports still run.
 
 ## Stocks listed abroad
 
