@@ -1,8 +1,9 @@
 # Stockpile Worker: usage events, finished runs, share previews and puzzle data
 
-A Cloudflare Worker on five paths of `stockpilegame.app`: `/api/event` (below),
+A Cloudflare Worker on six paths of `stockpilegame.app`: `/api/event` (below),
 `/api/run` (see "Finished runs"), `/r/*`, the share links (see "Share links"),
-and `/api/day/*` and `/api/vault/*`, the puzzle data (see "Puzzle data").
+`/api/day/*` and `/api/vault/*`, the puzzle data (see "Puzzle data"), and
+`/api/report/*`, the weekly email's unsubscribe link (`src/report.js`).
 
 ## Usage events
 
@@ -64,19 +65,18 @@ stats page (docs/roadmap.md "Your stats page"); nothing reads them back yet.
   answer key, so the rows aren't proof of a score and can't feed a ranking.
 - A failed send is lost: the page keeps no copy.
 
-Set up once, before deploying:
+The database was created on 2026-12-24 (its ID is in `wrangler.toml`). After
+adding a migration, apply it before deploying:
 
 ```sh
 cd worker
-npx wrangler d1 create stockpile-runs     # put its database_id in wrangler.toml
 npx wrangler d1 migrations apply stockpile-runs --remote
 ```
 
-Then deploy the Worker, and only then merge the page change.
-`scripts/analytics/backfill_runs.py` fills in games finished earlier from the
-usage events. Run it after the page change is live, and before the oldest
-events expire (around March 2027). Events are sampled, so about half of those
-runs have picks missing (`partial` = 1); their totals are right.
+Games finished between 2026-12-21 and the launch on 2026-12-24 were filled in
+from the usage events with `scripts/analytics/backfill_runs.py` (safe to run
+again). Events are sampled, so about half of those runs have picks missing
+(`partial` = 1); their totals are right.
 
 ## Share links
 

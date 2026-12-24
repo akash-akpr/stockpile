@@ -21,25 +21,6 @@ Updated 2026-12-24.
 - **Effort:** small. **Who:** user.
 - **Measure:** a PR with a failing `checks` job can't be merged.
 
-### Finish: save every finished run on Cloudflare
-
-The code is built: the page sends each finished run to `/api/run`, and the
-Worker keeps it in a D1 database (worker/README.md "Finished runs"). First step
-of "Your stats page".
-
-- **Decided (user, 2026-12-24):** a player's history lives in a Cloudflare
-  database and the page fetches it. Runs are not saved in the browser.
-- **Why finish:** the live game saves nothing until this is set up, and older
-  games exist only in the usage events, which expire after about three months.
-- **Left to do:** create the database, deploy the Worker, merge the page
-  change, then fill in the games since 2026-12-21 once with
-  `scripts/analytics/backfill_runs.py`, before about March 2027. In a dry run
-  on 2026-12-24 it rebuilt all 31 games, 16 of them with picks missing because
-  the events are sampled. Their totals are right.
-- **Effort:** small. **Who:** user (go-ahead), builder.
-- **Measure:** a game finished on the live site adds exactly one row that
-  matches its result screen; the backfill adds the older ones.
-
 ### Honest "Beat X%" comparison (scoring change: ask the user first)
 
 - **Why:** guesses are free and the average payout is positive in every
@@ -124,7 +105,7 @@ runs and their best answers.
 
 - **Why:** a reason to come back, and a record of the calls you got right
   ("I knew that one would rip"), which is the fun of the game.
-- **Evidence:** the user request. The page keeps no history today, and we
+- **Evidence:** the user request. The page shows no history today, and we
   have no data yet on whether players would open it.
 - **Scope, first version** (a screen inside the game, opened from the start
   and result screens), in this order:
@@ -160,8 +141,8 @@ runs and their best answers.
   screen; an unknown ID returns nothing. A new `stats` event shows what share
   of players open it, and the usage dashboard shows whether they come back
   more over 7 days.
-- **Depends on:** "Finish: save every finished run on Cloudflare". Easier after the
-  module split.
+- **Depends on:** nothing. Finished runs are saved since 2026-12-24 (worker/README.md
+  "Finished runs"). Easier after the module split.
 - **Open decision (user):** shareable stats? Recommendation: not in the first
   version. Share links carry only numbers and period ids, so a card naming
   companies would need a rule change.
@@ -184,8 +165,7 @@ version.
   and privacy).
 - **Measure:** a player signs in on a second device and sees the same runs;
   one player can't read another's; deleting an account removes its runs.
-- **Depends on:** "Finish: save every finished run on Cloudflare" and "Your stats
-  page". Worth starting once the `stats` event shows players open the page.
+- **Depends on:** "Your stats page". Worth starting once the `stats` event shows players open the page.
 
 ### Show the sharer's score to the friend who opens the link
 

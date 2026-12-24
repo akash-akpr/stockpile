@@ -25,7 +25,7 @@ bucket_name = "stockpile-data"
 [[d1_databases]]
 binding = "DB"
 database_name = "stockpile-runs"
-database_id = "NOT-CREATED-YET" # from `npx wrangler d1 create stockpile-runs` (worker/README.md "Finished runs")
+database_id = "9664a3a0-bf9b-4679-971d-a47e77a90f1e"
 
 [[analytics_engine_datasets]]
 binding = "EVENTS"
