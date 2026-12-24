@@ -128,7 +128,7 @@ ok('other origin: 403', (await post({ t: 'guess', u: U }, 'https://evil.example'
   db.prepare(`INSERT INTO runs SELECT 'old', player, 'd', '2026-12-22', per, per_start, per_end, 99000, 0, ?, 1, 5 FROM runs WHERE game = ?`).run(JSON.stringify(five(['TSLA', 'Tesla', 9, 1, 22500, 1])), '7'.repeat(16));
   let r = await read({ u: P2 }), h = await r.json();
   ok('history: every run, and never the IDs', r.status === 200 && h.runs.length === 3 && h.runs.some(x => x.bank === 99000 && x.partial === 1) && !JSON.stringify(h).includes(P2) && !JSON.stringify(h).includes('7'.repeat(16)), JSON.stringify(h));
-  ok('history: best answers once per company at their best, partial runs left out', JSON.stringify(h.best.map(p => [p.tk, p.amt, p.mode, p.ret])) === '[["NVDA",3000,"v",1.2],["AMD",500,"v",0.1]]', JSON.stringify(h.best));
+  ok('history: best answer, partial runs left out', JSON.stringify(h.best.map(p => [p.tk, p.amt, p.mode, p.ret])) === '[["NVDA",3000,"v",1.2]]', JSON.stringify(h.best));
   ok('history: worst answer', h.worst.length === 1 && h.worst[0].name === "Intel's" && h.worst[0].amt === -1000 && h.worst[0].day === '2026-12-23', JSON.stringify(h.worst));
   ok('history: not cached', r.headers.get('cache-control') === 'no-store');
   ok('history: an unknown player gets an empty one', JSON.stringify(await (await read({ u: 'e'.repeat(16) })).json()) === '{"runs":[],"best":[],"worst":[]}');

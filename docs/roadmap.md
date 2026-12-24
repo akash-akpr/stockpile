@@ -100,11 +100,13 @@ our Worker (user decision 2026-12-20). What's left:
 
 ### More for "Your stats"
 
-- **Why:** the first version (best runs, best and worst answers, streaks, last
-  10 games) is deliberately small.
+- **Why:** the first version is five colour bands: best Daily, best Vault run,
+  streak, best answer, worst answer (user picked it from five layouts and asked
+  to keep it minimal, 2026-12-24).
 - **Evidence:** none yet. Check how many players open it (the `stats` event)
   and whether they come back more before adding to it.
-- **Scope, to pick from:** strongest and weakest categories, a score spread, a
+- **Scope, to pick from:** a chart of every Daily against the $10,000 start, a
+  list of past games, strongest and weakest categories, a score spread, a
   streak calendar, a shareable stats card (needs a change to the share-link
   rule if it names companies).
 - **Effort:** small each. **Who:** builder, designer, tester, reviewer.

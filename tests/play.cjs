@@ -506,19 +506,18 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
   // Daily today and the 2 days before, a gap, then 4 in a row: streak 3 now, 4 longest. The best Daily went on day 5.
   const R=(mode,n,bank,x)=>({mode,day:D[n],per:mode==='d'?'12m':'2024',bank,broke:0,partial:0,...x});
   hist={runs:[R('v',0,8000),R('d',0,10916),R('v',0,18250),R('d',1,0,{broke:3}),R('d',2,12000),R('d',4,9000,{partial:1}),R('d',5,132410),R('d',6,7000),R('d',7,11000),R('v',8,17000),R('v',8,9999),R('v',8,9998)],
-   best:[{tk:'ETSY',name:'Etsy',ret:.735,lev:1,amt:1838,mode:'d',day:D[0],per:'12m'},{tk:'X',name:'<img src=x onerror=alert(1)>',ret:.3,lev:3,amt:900,mode:'v',day:D[8],per:'2024'}],
+   best:[{tk:'X',name:'<img src=x onerror=alert(1)>',ret:.3,lev:3,amt:900,mode:'v',day:D[8],per:'2024'}],
    worst:[{tk:'LYFT',name:'Lyft',ret:-.44,lev:1,amt:-1109,mode:'d',day:D[0],per:'12m'}]};
-  await p.click('#stry');await p.waitForSelector('#st h3');const t=await text(),heads=await p.$$eval('#st h3',e=>e.map(x=>x.textContent));
-  ok('stats: best runs first, then answers, games, recent',JSON.stringify(heads)==='["Best runs","Best answers","Worst answer","Games","Last 10 games"]',JSON.stringify(heads));
-  ok('stats: best Daily and best Vault run',(await p.textContent('#st .top1 b'))==='$132,410'&&(await p.textContent('#st .rr em'))==='$18,250',t.slice(0,200));
-  ok('stats: finished, days played, streak now and longest',JSON.stringify(await p.$$eval('#st .sum:not(:has(.top1)) b',e=>e.map(x=>x.textContent)))==='["12","8","3","4"]',JSON.stringify(await p.$$eval('#st .sum b',e=>e.map(x=>x.textContent))));
+  await p.click('#stry');await p.waitForSelector('.band b');const t=await text(),heads=await p.$$eval('.band>.k',e=>e.map(x=>x.textContent.split(' · ')[0])),nums=await p.$$eval('.band b',e=>e.map(x=>x.textContent));
+  ok('stats: five bands, best runs first',JSON.stringify(heads)==='["Best Daily","Best Vault run","Daily streak","Best answer","Worst answer"]',JSON.stringify(heads));
+  ok('stats: the right numbers',JSON.stringify(nums)==='["$132,410","$18,250","3 days","+$900","−$1,109"]'&&/longest 4/.test(t),JSON.stringify(nums)+t);
   ok('stats: names are escaped',await p.locator('#st img').count()===0&&t.includes('<img src=x'));
-  ok('stats: going broke and missing picks are said',/out of money in round 3/.test(t)&&/1 early game is missing some picks/.test(t));
+  ok('stats: missing picks are said',/1 early game that is missing some picks/.test(t));
   for(const [w,h] of [[320,640],[375,812],[1280,900]]){await p.setViewportSize({width:w,height:h});await p.waitForTimeout(400);
    const o=await p.evaluate(()=>{const s=document.getElementById('sheet'),w=s.getBoundingClientRect();return {scroll:s.scrollWidth-s.clientWidth,out:[...s.querySelectorAll('#st *')].filter(e=>e.getBoundingClientRect().right>w.right+1).map(e=>e.className||e.tagName)}});
    ok(`stats: nothing runs off the side at ${w}px`,o.scroll<=0&&!o.out.length,JSON.stringify(o));await p.screenshot({path:path.join(SHOTS,`stats_${w}.png`)});
    await p.evaluate(()=>document.getElementById('sheet').scrollTo(0,1e6));await p.screenshot({path:path.join(SHOTS,`stats_${w}_end.png`)});await p.evaluate(()=>document.getElementById('sheet').scrollTo(0,0))}
-  await p.click('#shx');await p.screenshot({path:path.join(SHOTS,'stats_button_end.png'),fullPage:true});await p.click('#again');await p.click('#stats');await p.waitForSelector('#st h3');await p.click('#shx');
+  await p.click('#shx');await p.screenshot({path:path.join(SHOTS,'stats_button_end.png'),fullPage:true});await p.click('#again');await p.click('#stats');await p.waitForSelector('.band b');await p.click('#shx');
   ok('stats: opens and closes on the start screen, which still works',await p.locator('#sheet').count()===0&&await p.locator('#go').isEnabled());
   await p.setViewportSize({width:375,height:812});await p.screenshot({path:path.join(SHOTS,'stats_button_start.png'),fullPage:true});
   await c.close()}

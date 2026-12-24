@@ -67,8 +67,8 @@ stats" screen.
 - A failed send is lost: the page keeps no copy.
 
 `POST /api/runs` with `{"u": "<player ID>"}` returns that player's history: each
-run's mode, date, period, total and round it went broke in; their 5 best answers
-(one per company, at its best) and the worst. Answers leave out `partial` runs. An unknown ID gets an empty
+run's mode, date, period, total and round it went broke in; their best answer
+and their worst. Answers leave out `partial` runs. An unknown ID gets an empty
 history. Whoever has a player's ID can read this, so the ID goes in the body and
 never in an address. No IDs are returned and nothing is cached.
 
