@@ -1,16 +1,24 @@
-# Publishes fresh puzzle data every day, with no PR and no human step, when every check
-# passes (user decision 2026-12-20: data goes live on green checks; code still goes through PRs).
+# Publishes fresh puzzle data every day, with no PR and no human step, when the checks
+# pass (user decision 2026-12-20: data goes live on green checks; code still goes through PRs).
+# One bad stock or one odd old return doesn't stop it (user decision 2026-12-24):
+#   SKIP  a stock with no usable prices, or an absurd return, is left out of the Daily (at most
+#         10 in all; more means Yahoo is broken, and it stops)
+#   HOLD  a problem only in past years holds back the Vault files; the Daily still goes out
+# Either one opens or updates the GitHub issue "Daily publish needs attention", which closes
+# itself after a clean run.
 #   1. moves "Last 12 months" to end yesterday (scripts/roll_periods.py --daily-only, not
 #      committed). The Vault years stay as main has them: they roll each January with the
 #      monthly refresh PR, which also redeploys the page that labels them.
 #   2. downloads every ticker's prices from Yahoo (full history, so dividend and split
 #      adjustments are always current)
 #   3. checks: category validator, `make` (with build_data's own shrink guard),
-#      scripts/data_guard.py against main's committed answer key, the Worker tests, and
+#      scripts/data_guard.py --daily against main's committed answer key, the Worker tests, and
 #      tests/play.cjs playing the built page through the real Worker code
-#   4. only if all pass: uploads the day and Vault files to R2 (scripts/publish_keys.py),
+#   4. only if none of them fails: uploads the day and Vault files to R2 (scripts/publish_keys.py),
 #      where the Worker serves them. A day that has started anywhere is never changed, so a
-#      run at 06:30 UTC refreshes tomorrow onward.
+#      run that uploads before 09:00 UTC refreshes tomorrow onward, a later one the day after.
+# It's scheduled three times a day: the later ones are retries, and do nothing once a run has
+# passed that UTC day. GitHub has started these 8 to 9 hours late, hence the early first one.
 # It changes nothing in git and never touches the page. A failed run publishes nothing and
 # the game keeps serving what's already up (day files are uploaded weeks ahead); GitHub
 # emails the failure. It also runs when a merge to main changes what the files are built
@@ -24,7 +32,9 @@ name: Daily puzzle publish
 
 on:
   schedule:
-    - cron: "30 6 * * *" # 06:30 UTC: yesterday's US close is final; tomorrow starts in UTC+14 at 10:00
+    - cron: "15 0 * * *" # 00:15 UTC: yesterday's US close is final; tomorrow starts in UTC+14 at 10:00
+    - cron: "30 6 * * *" # retry
+    - cron: "30 12 * * *" # retry
   push:
     branches: [main]
     paths:
@@ -51,7 +61,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  due:
+    # A scheduled run is needed only if no run has passed yet today (UTC). Merges and manual
+    # runs always go ahead, and so does a scheduled one if this can't tell.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.due.outputs.run }}
+    steps:
+      - id: due
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=true
+          if [ "${{ github.event_name }}" = schedule ]; then
+            n=$(gh api -X GET "repos/${{ github.repository }}/actions/workflows/daily-publish.yml/runs" \
+              -f branch=main -f status=success -f created=">=$(date -u +%F)" --jq .total_count) || n=0
+            if [ "${n:-0}" -gt 0 ]; then run=false; echo "Already published today; nothing to do." >> "$GITHUB_STEP_SUMMARY"; fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
   publish:
+    needs: due
+    if: needs.due.outputs.run == 'true'
+    permissions:
+      contents: read
+      issues: write # the "Daily publish needs attention" issue
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -75,22 +112,31 @@ jobs:
 
       - name: Download prices
         # Stops here if Yahoo refuses many tickers (rate limit or a changed endpoint).
+        # The first pass may leave gaps; the second downloads only what's missing.
         run: |
           set -o pipefail
+          python3 scripts/fetch_prices.py > /tmp/fetch-first.txt 2>&1 || true
+          tail -n 1 /tmp/fetch-first.txt
+          if grep -q '^fail' /tmp/fetch-first.txt; then sleep 120; fi
           python3 scripts/fetch_prices.py --max-fail 25 2>&1 | tee /tmp/fetch.txt
 
       - name: Validate categories
         run: |
           set -o pipefail
-          python3 scripts/validate_categories.py 2>&1 | tee /tmp/validate.txt
+          python3 scripts/validate_categories.py --daily 2>&1 | tee /tmp/validate.txt
 
-      - name: Build
-        run: make
+      - name: Build the answer key
+        run: make data
 
       - name: Data guard
+        id: guard
+        # Before the page and puzzle files are built: it may take bad stocks out of the answer key.
         run: |
           set -o pipefail
-          python3 scripts/data_guard.py /tmp/baseline.json 2>&1 | tee /tmp/guard.txt
+          python3 scripts/data_guard.py /tmp/baseline.json --daily --output "$GITHUB_OUTPUT" 2>&1 | tee /tmp/guard.txt
+
+      - name: Build the page and puzzle files
+        run: make page
 
       - name: Worker tests
         run: node worker/test.mjs
@@ -116,9 +162,42 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          HOLD: ${{ steps.guard.outputs.vault != 'ok' && '--hold-vault' || '' }}
         run: |
           set -o pipefail
-          python3 scripts/publish_keys.py 2>&1 | tee /tmp/publish.txt
+          python3 scripts/publish_keys.py $HOLD 2>&1 | tee /tmp/publish.txt
+
+      - name: Report skipped stocks and a held Vault
+        # Published fine, but someone should look: one issue, updated only when the list changes.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: Daily publish needs attention
+        run: |
+          grep -hE '^(SKIP|HOLD) ' /tmp/validate.txt /tmp/guard.txt > /tmp/notes.txt || true
+          n=$(gh issue list --state open --author "app/github-actions" --limit 100 --json number,title --jq "[.[] | select(.title == \"$TITLE\")][0].number // empty")
+          if [ ! -s /tmp/notes.txt ]; then
+            if [ -n "$n" ]; then gh issue close "$n" --comment "The latest daily publish was clean."; fi
+            exit 0
+          fi
+          {
+            echo "The daily puzzles were published, but these need a look:"
+            echo
+            echo '```'
+            cat /tmp/notes.txt
+            echo '```'
+            echo
+            echo "- **SKIP**: the stock is left out of the Daily. If it was acquired or delisted, remove or rename it in \`config/categories.json\`."
+            echo "- **HOLD Vault**: past-year puzzles keep their last good data. If the new numbers are right, run \"Monthly price refresh\" and merge its PR."
+            echo
+            echo "This issue closes itself after a clean run."
+          } > /tmp/issue.md
+          if [ -z "$n" ]; then
+            gh issue create --title "$TITLE" --body-file /tmp/issue.md
+          elif [ "$(gh issue view "$n" --json body --jq .body | tr -d '\r')" != "$(cat /tmp/issue.md)" ]; then
+            gh issue edit "$n" --body-file /tmp/issue.md
+            gh issue comment "$n" --body "The list changed; see the description."
+          fi
 
       - name: Summary
         if: always()
@@ -128,6 +207,7 @@ jobs:
             echo "### Daily puzzle publish: prices through ${through}"
             echo
             if [ -f /tmp/fetch.txt ]; then echo "Tickers that failed to download:"; echo '```'; grep -i -E "fail|error" /tmp/fetch.txt | tail -n 30 || echo none; echo '```'; fi
+            if [ -f /tmp/validate.txt ]; then echo '```'; grep '^SKIP' /tmp/validate.txt || echo "no stocks skipped for missing prices"; echo '```'; fi
             for f in guard publish; do if [ -f /tmp/$f.txt ]; then echo '```'; tail -n 15 /tmp/$f.txt; echo '```'; fi; done
             if [ -f /tmp/play.txt ]; then echo '```'; tail -n 1 /tmp/play.txt; echo '```'; fi
           } >> "$GITHUB_STEP_SUMMARY"

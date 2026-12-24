@@ -13,6 +13,8 @@ Rules:
   - --only-new uploads only files R2 doesn't have yet and changes nothing that exists. The
     deploy (pages.yml) uses it before publishing a page, so a period the page newly names
     (a January Vault year) is already there, without overwriting the daily run's fresher data.
+  - --hold-vault leaves every Vault file alone and uploads only days (data_guard.py --daily asks
+    for it when an old return looks wrong): the Vault keeps what's already up.
 
 Needs CLOUDFLARE_API_TOKEN (R2 edit) and CLOUDFLARE_ACCOUNT_ID, as in CI.
   python3 scripts/publish_keys.py [--dry-run] [--now YYYY-MM-DDTHH:MM]   (--now in UTC, for tests)
@@ -88,6 +90,7 @@ def main():
     ap = argparse.ArgumentParser(description="Upload dist/keys/ to R2")
     ap.add_argument("--dry-run", action="store_true", help="list what would upload, change nothing")
     ap.add_argument("--only-new", action="store_true", help="upload only files not in R2 yet; change nothing that exists")
+    ap.add_argument("--hold-vault", action="store_true", help="upload day files only; leave the Vault as it is")
     ap.add_argument("--now", type=datetime.datetime.fromisoformat,
                     default=datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None, microsecond=0))
     a = ap.parse_args()
@@ -97,6 +100,9 @@ def main():
     if not SRC.exists():
         sys.exit("no dist/keys; run python3 scripts/build_keys.py first")
     files = {"keys/" + p.relative_to(SRC).as_posix(): p for p in SRC.rglob("*.json")}
+    if a.hold_vault:
+        files = {k: p for k, p in files.items() if not k.startswith("keys/vault/")}
+        print("Vault held back: only day files are considered")
     base = API.format(acct=acct, bucket=BUCKET)
     have = existing(base, token)
     todo = plan(files, have, a.now, a.only_new)
