@@ -1,7 +1,10 @@
-// Finished runs, for the future stats page (docs/roadmap.md "Your stats page").
+// Finished runs, for the page's "Your stats" (worker/README.md "Finished runs").
 //
 //   POST /api/run   the page sends each finished run once, as a beacon. Kept in the D1 database
-//                   (binding DB, table runs: worker/migrations). Nothing reads them back yet.
+//                   (binding DB, table runs: worker/migrations).
+//   POST /api/runs  {"u": player ID} returns that player's history: every run's total, and their best
+//                   and worst picks. The ID is in the body, not the address, because it is all
+//                   that's needed to read a history. An unknown ID gets an empty one.
 //
 // A run carries the page's random player and game IDs and the companies matched, never the text
 // typed, a cookie or an IP. The numbers are the page's own and are only checked for shape and that
@@ -42,6 +45,22 @@ export function parse(body, now = Date.now()) {
 
 const COLS = ['game', 'player', 'mode', 'day', 'per', 'per_start', 'per_end', 'bank', 'broke', 'rounds', 'partial', 'at'];
 
+// A player's picks from complete runs, one row per company: the time it paid most (or least).
+// In SQLite, the other columns of a MAX or MIN query come from the row that has it.
+const picks = (fn, dir, n) => `SELECT p.value ->> 0 AS tk, p.value ->> 1 AS name, p.value ->> 2 AS ret, p.value ->> 3 AS lev,
+    ${fn}(p.value ->> 4) AS amt, r.mode, r.day, r.per
+  FROM runs r, json_each(r.rounds) c, json_each(c.value, '$[1]') p
+  WHERE r.player = ? AND r.partial = 0 GROUP BY tk ORDER BY amt ${dir}, r.at LIMIT ${n}`;
+
+async function history(u, env) {
+  const [runs, best, worst] = await env.DB.batch([
+    env.DB.prepare('SELECT mode, day, per, bank, broke, partial FROM runs WHERE player = ? ORDER BY at DESC LIMIT 5000').bind(u),
+    env.DB.prepare(picks('MAX', 'DESC', 5)).bind(u),
+    env.DB.prepare(picks('MIN', 'ASC', 1)).bind(u),
+  ]);
+  return { runs: runs.results, best: best.results.filter(p => p.amt > 0), worst: worst.results.filter(p => p.amt < 0) };
+}
+
 export async function handle(req, env, now = Date.now()) {
   const reply = status => new Response(null, { status });
   if (req.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } });
@@ -50,6 +69,13 @@ export async function handle(req, env, now = Date.now()) {
   if (+req.headers.get('Content-Length') > MAX_BYTES) return reply(413);
   const body = await req.text();
   if (body.length > MAX_BYTES) return reply(413);
+  if (new URL(req.url).pathname === '/api/runs') {
+    let u;
+    try { u = JSON.parse(body).u; } catch { return reply(400); }
+    if (!is(u, /^[0-9a-f]{16}$/)) return reply(400);
+    if (!env.DB) return reply(503);
+    try { return Response.json(await history(u, env), { headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } }); } catch { return reply(503); }
+  }
   const run = parse(body, now);
   if (!run) return reply(400);
   if (!env.DB) return reply(503);

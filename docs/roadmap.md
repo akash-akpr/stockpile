@@ -98,59 +98,21 @@ our Worker (user decision 2026-12-20). What's left:
 
 ## Later
 
-### Your stats page
+### More for "Your stats"
 
-User request, 2026-12-24: every player can see how they've done, their best
-runs and their best answers.
-
-- **Why:** a reason to come back, and a record of the calls you got right
-  ("I knew that one would rip"), which is the fun of the game.
-- **Evidence:** the user request. The page shows no history today, and we
-  have no data yet on whether players would open it.
-- **Scope, first version** (a screen inside the game, opened from the start
-  and result screens), in this order:
-  1. **Best runs** (first: user decision 2026-12-24): best Daily total, and
-     best Vault total for each year, each with its date. Never add or average
-     Daily and Vault together: they play different returns and categories.
-  2. **Best answers:** your top 5 picks by payout, each with company, return,
-     date and period. Then your one worst pick.
-  3. **Habit:** games played, days played, current and longest Daily streak.
-  4. **Recent runs:** the last 10, with mode, period and total.
-- **Can wait:** categories you're strongest and weakest in, averages and a
-  score spread, a streak calendar, a shareable stats card, and moving
-  history to another device.
-- **Data:** a new Worker endpoint returns the runs for one player ID, and the
-  page works out the figures. The ID goes in the request body, never in a URL
-  or a share link, because anyone who has it can read that player's history.
-  If the fetch fails, the screen says so and the game still works.
-  Runs marked `partial` count toward best runs, not best answers. Names are
-  whatever the page sent, so escape them.
-- **Rules:** needs a third same-origin exception in CLAUDE.md, made in the PR
-  that builds it. "Beat X%" on the public site is against simulated players,
-  so the first version leaves it out. Past returns only, nothing that reads as
-  advice.
-- **Decided (user, 2026-12-24):** stats are per browser for now, with no
-  login. The history is on Cloudflare, looked up by the random player ID the
-  browser already keeps (`hr_uid`). Clearing the browser or changing device
-  starts a new, empty history, and the screen says so. Accounts are the
-  follow-up ("Accounts, so stats follow the player").
-- **Effort:** medium, on top of the saved runs. **Who:** builder (endpoint,
-  page), designer (layout and copy), tester, reviewer.
-- **Measure:** tester checks every figure against a set of played runs,
-  including the empty state (a first-time player), a failed fetch and a phone
-  screen; an unknown ID returns nothing. A new `stats` event shows what share
-  of players open it, and the usage dashboard shows whether they come back
-  more over 7 days.
-- **Depends on:** nothing. Finished runs are saved since 2026-12-24 (worker/README.md
-  "Finished runs"). Easier after the module split.
-- **Open decision (user):** shareable stats? Recommendation: not in the first
-  version. Share links carry only numbers and period ids, so a card naming
-  companies would need a rule change.
+- **Why:** the first version (best runs, best and worst answers, streaks, last
+  10 games) is deliberately small.
+- **Evidence:** none yet. Check how many players open it (the `stats` event)
+  and whether they come back more before adding to it.
+- **Scope, to pick from:** strongest and weakest categories, a score spread, a
+  streak calendar, a shareable stats card (needs a change to the share-link
+  rule if it names companies).
+- **Effort:** small each. **Who:** builder, designer, tester, reviewer.
+- **Measure:** share of players who open it, and 7-day return rate.
 
 ### Accounts, so stats follow the player
 
-Follow-up to "Your stats page" (user, 2026-12-24). Not needed for its first
-version.
+Follow-up to "Your stats", which is per browser for now (user, 2026-12-24).
 
 - **Why:** without a login, a player's history is lost to them when they clear
   the browser or change device.
@@ -165,7 +127,7 @@ version.
   and privacy).
 - **Measure:** a player signs in on a second device and sees the same runs;
   one player can't read another's; deleting an account removes its runs.
-- **Depends on:** "Your stats page". Worth starting once the `stats` event shows players open the page.
+- **Start when:** the `stats` event shows players open the screen.
 
 ### Show the sharer's score to the friend who opens the link
 

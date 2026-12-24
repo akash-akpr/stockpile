@@ -1,7 +1,7 @@
 # Stockpile Worker: usage events, finished runs, share previews and puzzle data
 
-A Cloudflare Worker on six paths of `stockpilegame.app`: `/api/event` (below),
-`/api/run` (see "Finished runs"), `/r/*`, the share links (see "Share links"),
+A Cloudflare Worker on seven paths of `stockpilegame.app`: `/api/event` (below),
+`/api/run` and `/api/runs` (see "Finished runs"), `/r/*`, the share links (see "Share links"),
 `/api/day/*` and `/api/vault/*`, the puzzle data (see "Puzzle data"), and
 `/api/report/*`, the weekly email's unsubscribe link (`src/report.js`).
 
@@ -32,6 +32,7 @@ when it is served from `stockpilegame.app`, so `dev.html`, `make dev` and
 | `finish` | Result screen | `bank` final money, `broke` round the run ended in (0 = finished) |
 | `share` | Share pressed (share sheet or copy) | none |
 | `again` | Play again pressed | none |
+| `stats` | Your stats opened | none |
 
 Outcomes (`res`): `hit` scored, `ask` offered as "Did you mean…?",
 `confirm` that offer taken, `dup` already named, `miss` not on the list,
@@ -51,8 +52,8 @@ months.
 When a game ends, the live page sends the whole run once to `/api/run`, and
 `src/runs.js` keeps it as one row of the `runs` table in the D1 database
 `stockpile-runs` (binding `DB`, table in `migrations/`). Unlike the usage
-events, rows aren't sampled and don't expire. They are for the player's own
-stats page (docs/roadmap.md "Your stats page"); nothing reads them back yet.
+events, rows aren't sampled and don't expire. They feed the player's own "Your
+stats" screen.
 
 - A row holds the player and game IDs, Daily or Vault, date, period and its
   dates, final money, the round the money ran out in, and per round the
@@ -64,6 +65,12 @@ stats page (docs/roadmap.md "Your stats page"); nothing reads them back yet.
   picks that don't add up to the total. It doesn't check the picks against the
   answer key, so the rows aren't proof of a score and can't feed a ranking.
 - A failed send is lost: the page keeps no copy.
+
+`POST /api/runs` with `{"u": "<player ID>"}` returns that player's history: each
+run's mode, date, period, total and round it went broke in; their 5 best answers
+(one per company, at its best) and the worst. Answers leave out `partial` runs. An unknown ID gets an empty
+history. Whoever has a player's ID can read this, so the ID goes in the body and
+never in an address. No IDs are returned and nothing is cached.
 
 The database was created on 2026-12-24 (its ID is in `wrangler.toml`). After
 adding a migration, apply it before deploying:

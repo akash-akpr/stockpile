@@ -10,6 +10,7 @@ routes = [
   { pattern = "stockpilegame.app/api/event", zone_name = "stockpilegame.app" },
   { pattern = "stockpilegame.app/r/*", zone_name = "stockpilegame.app" },
   { pattern = "stockpilegame.app/api/day/*", zone_name = "stockpilegame.app" },
+  { pattern = "stockpilegame.app/api/runs", zone_name = "stockpilegame.app" },
   { pattern = "stockpilegame.app/api/run", zone_name = "stockpilegame.app" },
   { pattern = "stockpilegame.app/api/vault/*", zone_name = "stockpilegame.app" },
   { pattern = "stockpilegame.app/api/report/*", zone_name = "stockpilegame.app" },

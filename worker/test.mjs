@@ -91,7 +91,7 @@ ok('other origin: 403', (await post({ t: 'guess', u: U }, 'https://evil.example'
   const { DatabaseSync } = await import('node:sqlite');
   const db = new DatabaseSync(':memory:');
   db.exec(readFileSync(new URL('./migrations/0001_runs.sql', import.meta.url), 'utf8'));
-  const DB = { prepare: q => ({ bind: (...v) => ({ run: async () => db.prepare(q).run(...v) }) }) };
+  const DB = { prepare: q => ({ bind: (...v) => ({ run: async () => db.prepare(q).run(...v), all: async () => ({ results: db.prepare(q).all(...v) }) }) }), batch: qs => Promise.all(qs.map(q => q.all())) };
   const now = Date.parse('2026-12-24T12:00:00Z');
   const send = (body, e = { DB }, headers = { Origin: 'https://stockpilegame.app' }) => runs.handle(new Request('https://stockpilegame.app/api/run',
     { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers }), e, now).then(r => r.status);
@@ -118,6 +118,22 @@ ok('other origin: 403', (await post({ t: 'guess', u: U }, 'https://evil.example'
   ok('run: too big 413', await send(' '.repeat(70000)) === 413);
   ok('run: other origin 403', await send(run, { DB }, { Origin: 'https://evil.example' }) === 403);
   ok('run: no database, or one that fails, 503 not a crash', await send(run, {}) === 503 && await send(run, { DB: { prepare() { throw new Error('down'); } } }) === 503);
+
+  // Reading a history back: /api/runs.
+  const read = (body, e = { DB }, headers = { Origin: 'https://stockpilegame.app' }) => runs.handle(new Request('https://stockpilegame.app/api/runs', { method: 'POST', body: JSON.stringify(body), headers }), e, now);
+  const P2 = 'c'.repeat(16), five = (...ps) => [['semis', ps], ['a', []], ['b', []], ['c', []], ['d', []]];
+  const add = (gm, m, day, ...ps) => send({ ...run, u: P2, gm: gm.repeat(16), m, day, bank: 10000 + ps.reduce((a, p) => a + p[4], 0), rounds: five(...ps) });
+  await add('7', 'd', '2026-12-23', ['NVDA', 'Nvidia', 0.8, 1, 2000, 1], ['INTC', "Intel's", -0.4, 1, -1000, 2]);
+  await add('8', 'v', '2026-12-24', ['NVDA', 'Nvidia', 1.2, 1, 3000, 1], ['AMD', 'AMD', 0.1, 2, 500, 2], ['PFE', 'Pfizer', -0.2, 1, -500, 3]);
+  db.prepare(`INSERT INTO runs SELECT 'old', player, 'd', '2026-12-22', per, per_start, per_end, 99000, 0, ?, 1, 5 FROM runs WHERE game = ?`).run(JSON.stringify(five(['TSLA', 'Tesla', 9, 1, 22500, 1])), '7'.repeat(16));
+  let r = await read({ u: P2 }), h = await r.json();
+  ok('history: every run, and never the IDs', r.status === 200 && h.runs.length === 3 && h.runs.some(x => x.bank === 99000 && x.partial === 1) && !JSON.stringify(h).includes(P2) && !JSON.stringify(h).includes('7'.repeat(16)), JSON.stringify(h));
+  ok('history: best answers once per company at their best, partial runs left out', JSON.stringify(h.best.map(p => [p.tk, p.amt, p.mode, p.ret])) === '[["NVDA",3000,"v",1.2],["AMD",500,"v",0.1]]', JSON.stringify(h.best));
+  ok('history: worst answer', h.worst.length === 1 && h.worst[0].name === "Intel's" && h.worst[0].amt === -1000 && h.worst[0].day === '2026-12-23', JSON.stringify(h.worst));
+  ok('history: not cached', r.headers.get('cache-control') === 'no-store');
+  ok('history: an unknown player gets an empty one', JSON.stringify(await (await read({ u: 'e'.repeat(16) })).json()) === '{"runs":[],"best":[],"worst":[]}');
+  ok('history: bad ID 400, other origin 403, no database 503', (await read({ u: "' OR 1=1 --" })).status === 400 && (await read({})).status === 400 && (await read({ u: P2 }, { DB }, { Origin: 'https://evil.example' })).status === 403 && (await read({ u: P2 }, {})).status === 503);
+  ok('router: /api/runs goes to runs, GET refused', (await get('/api/runs')).status === 405);
   ok('router: /api/run goes to runs, GET refused', (await get('/api/run')).status === 405);
 }
 
