@@ -21,44 +21,38 @@ Updated 2026-12-24.
 - **Effort:** small. **Who:** user.
 - **Measure:** a PR with a failing `checks` job can't be merged.
 
-### Start saving run history
+### Save every finished run on Cloudflare
 
 First step of "Your stats page", worth doing well ahead of it.
 
-- **Why:** the page needs a complete record of each player's runs, and the
-  browser doesn't keep one.
-- **Evidence:** the browser keeps only one finished Daily run (`hr_daily`,
-  overwritten by the next day's) and the days played in the last 7
-  (`hr_days`). Vault runs are never saved.
-- **What the Cloudflare logs already hold** (checked 2026-12-24): since
-  2026-12-21 (UTC), events carry a player ID, with each guess's ticker, each
-  round's result and each final total. The published day files can turn Daily
-  tickers back into returns. So past runs are mostly recoverable, but the logs
-  don't replace saving: some rows are already sampled out (729 of about 799
-  guesses stored), rows expire after about three months, and the page can't
-  read them. They use the same browser-held ID, so they don't survive a
-  cleared browser either.
+- **Decided (user, 2026-12-24):** a player's history lives on Cloudflare and
+  the page fetches it. Runs are not saved in the browser.
+- **Why:** the stats page needs a complete, lasting record of each player's
+  runs.
+- **Evidence** (checked 2026-12-24): the usage events already hold most of it.
+  Since 2026-12-21 (UTC) they carry a player ID, each guess's ticker, each
+  round's result and each final total. But they are a log, not a database:
+  some rows are sampled out (729 of about 799 guesses stored) and rows expire
+  after about three months. A best run from spring would be gone by summer.
 - **Scope:**
-  - A list in localStorage with one entry per counted run: mode, date played,
-    period and its dates, categories, total, whether it went broke, and each
-    pick's company name, ticker, return, leverage and payout. Save the numbers
-    as played, because the Daily's returns move every day.
-  - Count each date's finished Daily run and every finished Vault run. Each
-    run is saved once, even after a refresh. Dev runs are not saved.
-  - Device only, never sent. No visible change and no rule change.
-  - A full or broken store never affects the game. Cap the list, and keep
-    personal bests and days played outside the cap.
-- **Effort:** small. **Who:** builder, tester, reviewer.
-- **Measure:** tester plays a Daily, reopens its result and plays a Vault
-  run, and finds exactly two entries that match the result screens; a corrupted entry
-  doesn't break the game; no new network requests.
-- **Open decisions (user):**
-  1. Do this now, ahead of the page? Recommendation: yes.
-  2. Also fill in earlier runs from the logs? It needs a new Worker endpoint
-     that returns a player's own runs by player ID, and an exception to the
-     page's request rule in CLAUDE.md. Recommendation: skip it if saving starts
-     soon (13 players and 31 finished games so far); otherwise do it once,
-     before the oldest rows expire around March 2027.
+  - A Cloudflare D1 database (SQL) behind our existing Worker, one row per
+    finished run: player ID, game ID, mode, date, period, categories, total,
+    round it went broke in, and each pick's ticker, return, leverage and
+    payout as played.
+  - The page sends the whole run once, at the finish, to our own origin. The
+    Worker checks its shape and size and ignores a repeat of the same game ID.
+    One Daily per player per date counts. Live site only; a failed send never
+    affects the game.
+  - Fill in the runs since 2026-12-21 once from the usage events and the
+    published day files, before the oldest rows expire around March 2027.
+    Sampled-out guesses leave gaps: keep the total, mark the picks incomplete.
+  - Keep the usage events as they are, for the dashboard and miss report.
+- **Effort:** medium. **Who:** builder (database, Worker, page), tester,
+  reviewer (privacy and abuse).
+- **Measure:** tester finishes a Daily and a Vault run against a local Worker
+  and finds exactly two rows that match the result screens; a repeated send
+  adds none; a malformed one is refused; the game plays on with the Worker
+  down.
 
 ### Honest "Beat X%" comparison (scoring change: ask the user first)
 
@@ -147,7 +141,7 @@ runs and their best answers.
 - **Evidence:** the user request. The page keeps no history today, and we
   have no data yet on whether players would open it.
 - **Scope, first version** (a screen inside the game, opened from the start
-  and result screens, labelled "on this device"), in this order:
+  and result screens), in this order:
   1. **Best runs** (first: user decision 2026-12-24): best Daily total, and
      best Vault total for each year, each with its date. Never add or average
      Daily and Vault together: they play different returns and categories.
@@ -156,29 +150,34 @@ runs and their best answers.
   3. **Habit:** games played, days played, current and longest Daily streak.
   4. **Recent runs:** the last 10, with mode, period and total.
 - **Can wait:** categories you're strongest and weakest in, averages and a
-  score spread, a streak calendar, a shareable stats card, and history across
-  devices.
-- **Rules:** built from this browser only, so no rule changes. It doesn't
-  claim anything about real players: "Beat X%" on the public site is against
-  simulated ones, so the first version leaves it out. Past returns only,
-  nothing that reads as advice.
-- **Limits:** history is lost if the player clears their browser, and doesn't
-  follow them to another device or in-app browser. Safari can also delete a
-  site's storage after about a week of Safari use without a visit.
-- **Effort:** medium, on top of the saved history. **Who:** builder,
-  designer (layout and copy), tester, reviewer.
+  score spread, a streak calendar, a shareable stats card, and moving
+  history to another device.
+- **Data:** a new Worker endpoint returns the runs for one player ID, and the
+  page works out the figures. The ID goes in the request body, never in a URL
+  or a share link, because anyone who has it can read that player's history.
+  If the fetch fails, the screen says so and the game still works.
+- **Rules:** needs a third same-origin exception in CLAUDE.md, made in the PR
+  that builds it. "Beat X%" on the public site is against simulated players,
+  so the first version leaves it out. Past returns only, nothing that reads as
+  advice.
+- **Limits:** the history is on Cloudflare, but the player ID that unlocks it
+  is still kept in the browser (`hr_uid`). Clearing the browser or changing
+  device starts a new, empty history until there is a way to carry the ID
+  over (see the open decision).
+- **Effort:** medium, on top of the saved runs. **Who:** builder (endpoint,
+  page), designer (layout and copy), tester, reviewer.
 - **Measure:** tester checks every figure against a set of played runs,
-  including the empty state (a first-time player) and a phone screen. A new
-  `stats` event shows what share of players open it, and the usage dashboard
-  shows whether they come back more over 7 days.
-- **Depends on:** "Start saving run history". Easier after the module split.
+  including the empty state (a first-time player), a failed fetch and a phone
+  screen; an unknown ID returns nothing. A new `stats` event shows what share
+  of players open it, and the usage dashboard shows whether they come back
+  more over 7 days.
+- **Depends on:** "Save every finished run on Cloudflare". Easier after the
+  module split.
 - **Open decisions (user):**
-  1. This device only, or across devices? Recommendation: this device only.
-     Across devices needs accounts or a server read of player data, and our
-     player ID is unauthenticated.
-  2. Show streaks, given that the browser can lose them? Recommendation: yes,
-     labelled "on this device".
-  3. Shareable stats? Recommendation: not in the first version. Share links
+  1. How does a player keep their history on a new device? Recommendation:
+     nothing in the first version, then a private "move my stats" link or
+     code. Accounts only if real rankings are built.
+  2. Shareable stats? Recommendation: not in the first version. Share links
      carry only numbers and period ids, so a card naming companies would need
      a rule change.
 
@@ -233,7 +232,7 @@ runs and their best answers.
 ## Not doing
 
 - React or another framework, a database for prices (a plain file store such
-  as R2 is not a database), or more agents. The agent setup already has more
+  as R2 is not a database; the one for player runs is separate), or more agents. The agent setup already has more
   process than the code has automated checks. CI now runs on every PR, so look
   at slimming the merge gates.
 - Obfuscating answer data. It deters nobody who opens dev tools and adds build
