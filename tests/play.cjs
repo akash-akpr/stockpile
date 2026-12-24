@@ -470,9 +470,10 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
   await c.close()}
  // Finished runs, as the live site sends them. The page is served under the real address from local files and
  // sendBeacon is replaced by a recorder before the page loads, so nothing leaves this machine.
- {const runs=await import(path.resolve(__dirname,'../worker/src/runs.js')),site='https://stockpilegame.app/';let served=[],lose=false;
+ {const runs=await import(path.resolve(__dirname,'../worker/src/runs.js')),site='https://stockpilegame.app/';let served=[],lose=false,hist={runs:[],best:[],worst:[]},asked=[];
   const c=await b.newContext({viewport:{width:1280,height:900}});
   await c.route(/.*/,async r=>{const u=r.request().url();if(u===site)return r.fulfill({status:200,contentType:'text/html',body:fs.readFileSync(path.join(DIST,'index.html'),'utf8')});
+   if(u===site+'api/runs'){asked.push(r.request().postData());return hist===null?r.fulfill({status:503,body:''}):r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(hist)})}
    if(!/\/api\/(day|vault)\//.test(u))return r.abort();
    const j=await (await puzzle.handle(new Request(u),{KEYS})).json();if(lose)j.rounds[0].letter='',j.rounds[0].items.push(...[0,1,2,3].map(k=>['ZZ'+k,'Zzloser'+k,[],-1,3,'']));
    served=j.rounds;r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(j)})});
@@ -495,6 +496,32 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
   for(let k=0;k<4;k++){await p.fill('#q','ZZ'+k);await p.press('#q','Enter')}
   await p.clock.fastForward(2000);await p.waitForSelector('#total');out=await sent();const bust=out[2]&&runs.parse(out[2]);
   ok('out of money: the short run is accepted',out.length===3&&!!bust&&bust.broke===1&&bust.bank===0&&JSON.parse(bust.rounds).length===1,String(out[2]).slice(0,300));
+  // Your stats: the sheet on the result and start screens, from a made-up history.
+  const ago=n=>p.evaluate(n=>{const d=new Date();d.setDate(d.getDate()-n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')},n);
+  const D=[];for(let n=0;n<9;n++)D.push(await ago(n));const text=()=>p.textContent('#st');
+  await p.click('#stats');await p.waitForFunction(()=>/No finished games yet/.test(document.getElementById('st').textContent));
+  ok('stats: asks with this browser\'s player ID, in the body',asked.length===1&&JSON.parse(asked[0]).u===day.player&&/^[0-9a-f]{16}$/.test(day.player),asked.join());
+  await p.keyboard.press('Escape');ok('stats: Escape closes it and focus returns to the button',await p.locator('#sheet').count()===0&&await p.evaluate(()=>document.activeElement.id)==='stats');
+  hist=null;await p.click('#stats');await p.waitForSelector('#stry');ok('stats: a failed fetch says so',/Couldn't load your stats/.test(await text()));
+  // Daily today and the 2 days before, a gap, then 4 in a row: streak 3 now, 4 longest. The best Daily went on day 5.
+  const R=(mode,n,bank,x)=>({mode,day:D[n],per:mode==='d'?'12m':'2024',bank,broke:0,partial:0,...x});
+  hist={runs:[R('v',0,8000),R('d',0,10916),R('v',0,18250),R('d',1,0,{broke:3}),R('d',2,12000),R('d',4,9000,{partial:1}),R('d',5,132410),R('d',6,7000),R('d',7,11000),R('v',8,17000),R('v',8,9999),R('v',8,9998)],
+   best:[{tk:'X',name:'<img src=x onerror=alert(1)>',ret:.3,lev:3,amt:900,mode:'v',day:D[8],per:'2024'}],
+   worst:[{tk:'LYFT',name:'Lyft',ret:-.44,lev:1,amt:-1109,mode:'d',day:D[0],per:'12m'}]};
+  await p.click('#stry');await p.waitForSelector('.band b');const t=await text(),heads=await p.$$eval('.band>.k',e=>e.map(x=>x.textContent.split(' · ')[0])),nums=await p.$$eval('.band b',e=>e.map(x=>x.textContent));
+  ok('stats: five bands, best runs first',JSON.stringify(heads)==='["Best Daily","Best Vault run","Daily streak","Best answer","Worst answer"]',JSON.stringify(heads));
+  ok('stats: the right numbers',JSON.stringify(nums)==='["$132,410","$18,250","3 days","+$900","−$1,109"]'&&/longest 4/.test(t),JSON.stringify(nums)+t);
+  ok('stats: names are escaped',await p.locator('#st img').count()===0&&t.includes('<img src=x'));
+  ok('stats: missing picks are said',/1 early game that is missing some picks/.test(t));
+  for(const [w,h] of [[320,640],[375,812],[1280,900]]){await p.setViewportSize({width:w,height:h});await p.waitForTimeout(400);
+   const o=await p.evaluate(()=>{const s=document.getElementById('sheet'),w=s.getBoundingClientRect();return {scroll:s.scrollWidth-s.clientWidth,out:[...s.querySelectorAll('#st *')].filter(e=>e.getBoundingClientRect().right>w.right+1).map(e=>e.className||e.tagName)}});
+   ok(`stats: nothing runs off the side at ${w}px`,o.scroll<=0&&!o.out.length,JSON.stringify(o));await p.screenshot({path:path.join(SHOTS,`stats_${w}.png`)});
+   await p.evaluate(()=>document.getElementById('sheet').scrollTo(0,1e6));await p.screenshot({path:path.join(SHOTS,`stats_${w}_end.png`)});await p.evaluate(()=>document.getElementById('sheet').scrollTo(0,0))}
+  await p.click('#shx');await p.screenshot({path:path.join(SHOTS,'stats_button_end.png'),fullPage:true});await p.click('#again');await p.click('#stats');await p.waitForSelector('.band b');await p.click('#shx');
+  ok('stats: opens and closes on the start screen, which still works',await p.locator('#sheet').count()===0&&await p.locator('#go').isEnabled());
+  const seen=[];await p.click('#go');await p.waitForSelector('#q');seen.push(await p.isVisible('#stats'));await p.clock.fastForward(31000);await p.waitForSelector('#nx');seen.push(await p.isVisible('#stats'));
+  ok('stats: the link is hidden during rounds and recaps',seen.join()==='false,false',seen.join());await p.reload();await p.goto(site);
+  await p.setViewportSize({width:375,height:812});await p.screenshot({path:path.join(SHOTS,'stats_button_start.png'),fullPage:true});
   await c.close()}
  // After a monthly refresh, today's frozen day file still covers the old window: the date line and the rounds
  // follow the file's own period, not the page's.

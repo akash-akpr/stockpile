@@ -96,11 +96,16 @@ Tokens:
   shows the faint halo at once. A 3x loss gets nothing extra. Chosen by
   Akash from the mockup on 2026-12-20, knowing glow is on the AI-tells list.
 
+- **Your stats:** opened by a small underlined link under the bank total, on
+  the start and result screens only (Akash's choice, 2026-12-24: quieter than a
+  button). The sheet is one flat band per record in the round colours: best
+  Daily, best Vault run, streak, best answer, worst answer. In dark mode the
+  bands are ink with a 3 px rule and text in the band's colour.
+
 ## Constraints
 
 - The page is one self-contained HTML file with no third-party requests
-  (the only calls are to our own origin: the puzzle data and the event
-  beacon in CLAUDE.md). A custom
+  (only our own Worker under `/api/`, see CLAUDE.md). A custom
   font must be inlined as a subset woff2 (keep it under ~60 KB total) or
   replaced with a good system fallback stack.
 - Works at 375 px wide and by keyboard, with WCAG AA contrast in light and

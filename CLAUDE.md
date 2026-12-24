@@ -38,29 +38,26 @@ changes the page or git; code still goes through PRs.
   pinned in data/prices.lock.json: `make prices-pull` fetches them into
   data/raw/; after downloading new prices, `make snapshot` and commit the lock
   (docs/development.md "Price snapshot").
-- The page stays one self-contained HTML file: no external scripts, fonts,
-  trackers or third-party requests. Three exceptions, all to our own origin.
-  First, puzzle data: the public page (dist/index.html) carries no answers
-  (only periods, name hashes and why each no-stock brand has no
-  stock: user decision 2026-12-22, they aren't answers)
-  and fetches each run's rounds with `fetch` from `/api/day/<date>` and
-  `/api/vault/<period>` on our Worker (user decision 2026-12-20; if that
-  fails it says so and nothing else happens). dist/dev.html and
-  dist/artifact.html inline the whole key and fetch nothing; neither is
-  deployed. Second, pseudonymous game events sent
-  with `navigator.sendBeacon` to our own `/api/event`, only when
-  `location.hostname` is `stockpilegame.app`. Events carry a random player
-  ID kept in localStorage (no cookie, no IP, no account) and a per-game ID,
-  and `guess` events carry what the player typed, cut to 40 characters
-  (decided 2026-12-20). A failed send never affects the game. dev.html, local
-  serving and tests/play.cjs send nothing. See worker/README.md "Usage
-  events".
-  Third, each finished run, sent whole with `navigator.sendBeacon` to our own
-  `/api/run` and kept in a Cloudflare D1 database for the player's stats
-  (user decision 2026-12-24): player and game IDs, categories, companies
-  matched and what they paid, never typed text. Live site only, and a failed
-  send never affects the game; tests/play.cjs records these instead of
-  sending them. See worker/README.md "Finished runs".
+- The page stays one self-contained HTML file, with no third-party requests: no
+  external scripts, fonts or trackers. It may call our own Worker under
+  `/api/`, and nothing else (user decision 2026-12-24, replacing a list of
+  exceptions). Every endpoint is documented in worker/README.md: what is sent,
+  kept and returned. Ask the user before sending or keeping
+  anything new about a player. For all of them:
+  - A failed call never breaks the game; the page says so when the player is
+    waiting on it.
+  - Players are known only by a random ID in localStorage: no cookie, no IP
+    kept, no account. The ID never goes in an address or a share link, since
+    it's all that's needed to read a player's history.
+  - What is sent about a player is the random IDs, which game they played,
+    the companies matched and what they paid. Typed text (cut to 40
+    characters) goes only in `guess` events, never in runs.
+  - Only the live site (`location.hostname` is `stockpilegame.app`) sends
+    events and runs. dev.html, local serving and tests/play.cjs send nothing.
+  - The public page (dist/index.html) never carries answers, only periods, name
+    hashes and why each no-stock brand has no stock (user decision
+    2026-12-22). dist/dev.html and dist/artifact.html inline the whole key and
+    fetch nothing; neither is deployed.
   Share links (`stockpilegame.app/r/...`) are not requests from the page: the
   player sends them. They carry only the result as numbers and our period ids,
   never company names, typed text or an ID; our Worker draws the preview card

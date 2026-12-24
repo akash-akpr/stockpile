@@ -166,6 +166,22 @@ input.bad{animation:shake .25s var(--out)}
 @media (max-width:999px){.end{display:flex;flex-direction:column}.end>.side{display:contents}.end>.main{order:1}.end .btns{order:2}}
 .nxd{margin-top:24px}
 .btns{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:30px}
+/* your stats: the same sheet, opened from the start and result screens. One flat colour band per record, in the
+   round colours; the bands share out the height, so they always fill the sheet. */
+/* the link sits under the bank total, on the start and result screens only: not while a round is on */
+#stats{display:none;margin:0 0 0 auto}
+main:has(.intro,.end) #stats{display:block}
+.sheet.sts{display:flex;flex-direction:column;padding:0}
+.sts .back{align-self:start;margin:max(12px,env(safe-area-inset-top,0px)) 0 0 max(18px,env(safe-area-inset-left,0px))}
+#st{flex:1;display:flex;flex-direction:column;container-type:inline-size}
+.band{--bg:light-dark(var(--c),var(--ink));--fg:light-dark(var(--ink),var(--c));flex:1 0 auto;display:flex;flex-direction:column;justify-content:center;align-items:start;background:var(--bg);color:var(--fg);padding:18px max(18px,env(safe-area-inset-right,0px)) 18px max(18px,env(safe-area-inset-left,0px));box-shadow:inset 0 3px 0 light-dark(transparent,var(--c))}
+.band:first-child{box-shadow:none}
+.band:last-child{padding-bottom:max(24px,env(safe-area-inset-bottom,0px))}
+@supports not (color:light-dark(#000,#fff)){.band{--bg:var(--c);--fg:var(--ink);box-shadow:none}}
+.band b{font:800 min(var(--s,72px),calc((100cqi - 36px)/(var(--n)*.56)))/.95 var(--cond);letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;margin-top:6px}
+.band b.l{background:var(--fg);color:var(--bg);padding:2px 8px}
+.band h4{font:800 46px/.95 var(--cond);text-transform:uppercase;margin:6px 0 0;overflow-wrap:anywhere}
+.band .note{margin:14px 0 0}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translate(-50%,8px);background:var(--fg);color:var(--bg);font:800 15px var(--sans);text-transform:uppercase;padding:12px 18px;opacity:0;transition:opacity .18s var(--out),transform .18s var(--out);pointer-events:none}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 /* Share bar: on phones and tablets the end screen's Share stays pinned to the bottom while the
@@ -239,7 +255,7 @@ input{font-size:clamp(28px,calc(3.2vw - 4px),40px);min-height:96px;padding:0 24p
 <body>
 <main>
 <header class="top"><div><h1>Stockpile</h1><button class="snd" id="snd" aria-pressed="true">Sound on</button></div>
-<div class="bank"><span class="k">Your money</span><b id="bank">$10,000</b></div></header>
+<div class="bank"><span class="k">Your money</span><b id="bank">$10,000</b><button class="snd" id="stats">Your stats</button></div></header>
 <div id="stage"></div>
 </main>
 <div id="toast" role="status"></div>
@@ -635,21 +651,53 @@ function ledger(){
      ${sk?'':`<button class="all" data-r="${k}" data-i="-1">All ${p.items.length} answers →</button>`}</div>
      <div class="lgv"><em class="${Math.round(tot)>=0?'w':'l'}">${sk?'—':sfmt(tot)}</em><small>${sk?'—':fmt(b)}</small></div></section>`}).join('')}
    <div class="lg lgf"><span class="k">You finished with</span><span></span><b>${fmt(S.bank)}</b></div>`}
+// Open a sheet over the page; html must hold a heading #shq and a close button #shx. from: gets focus back.
+function panel(from,html){closeSheet(true);SHEET_FROM=from||null;
+  document.body.insertAdjacentHTML('beforeend',`<div class="scrim" id="scrim"></div><div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shq" tabindex="-1">${html}</div>`);
+  document.body.classList.add('lock');document.querySelector('main').inert=true;document.addEventListener('keydown',sheetKey);
+  $('shx').onclick=()=>closeSheet();$('scrim').onclick=()=>closeSheet();$('shx').focus();return $('sheet')}
 // Every answer for round k, best to worst, with your picks marked and pick i (if any) picked out.
 let SHEET_FROM=null;
 const sheetKey=e=>{if(e.key==='Escape')closeSheet()};
 function closeSheet(quiet){const sh=$('sheet');if(!sh)return;sh.remove();$('scrim')?.remove();document.body.classList.remove('lock');document.querySelector('main').inert=false;document.removeEventListener('keydown',sheetKey);if(!quiet&&SHEET_FROM&&SHEET_FROM.isConnected)SHEET_FROM.focus();SHEET_FROM=null}
 function sheet(k,i,from){
-  closeSheet(true);SHEET_FROM=from||null;
   const p=PROMPTS[k],mine=S.picks[k]||[],all=p.items.map((it,j)=>[it,j,pnl(it)]).sort((a,b)=>b[2]-a[2]),n=all.length,best=all[0];
   const sub=(i>=0?`${esc(p.items[i][1])} ranked #${all.findIndex(x=>x[1]===i)+1} of ${n}.`:`You named ${mine.length} of ${n}.`)+` ${esc(best[0][1])} was the best answer at ${sfmt(best[2])}.`;
-  document.body.insertAdjacentHTML('beforeend',`<div class="scrim" id="scrim"></div><div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shq" tabindex="-1">
-   <div class="shh"><button class="back" id="shx">← Your result</button><p class="k">Round ${k+1} of ${PROMPTS.length} · every answer</p>
+  const sh=panel(from,`<div class="shh"><button class="back" id="shx">← Your result</button><p class="k">Round ${k+1} of ${PROMPTS.length} · every answer</p>
    <h3 id="shq">${esc(p.q)}</h3><p class="note">${sub} Best to worst; a bar on the left marks your picks.</p></div>
-   <div class="board">${all.map(([it,j,v])=>{const r=row(it,v,mine.includes(j));return j===i?r.replace('class="row','class="row foc'):r}).join('')}</div></div>`);
-  document.body.classList.add('lock');document.querySelector('main').inert=true;document.addEventListener('keydown',sheetKey);
-  const sh=$('sheet');$('shx').onclick=()=>closeSheet();$('scrim').onclick=()=>closeSheet();
-  $('shx').focus();const f=sh.querySelector('.row.foc');if(f)sh.scrollTop=f.offsetTop-sh.clientHeight/2;
+   <div class="board">${all.map(([it,j,v])=>{const r=row(it,v,mine.includes(j));return j===i?r.replace('class="row','class="row foc'):r}).join('')}</div>`);
+  const f=sh.querySelector('.row.foc');if(f)sh.scrollTop=f.offsetTop-sh.clientHeight/2;
+}
+// Your stats: this player's finished runs, fetched from our own /api/runs (worker/src/runs.js) by the random
+// player ID this browser keeps, and shown in a sheet over the start or result screen. Not in dev.html or the
+// artifact, which fetch nothing. Names and numbers come from the database, so they are escaped like any other.
+// Daily dates in a row: the longest streak, and the one still alive (its last day is today or yesterday).
+function streaks(days){const ds=[...new Set(days)].map(dayNum).sort((a,b)=>a-b);let run=0,max=0,prev=-9;
+  for(const d of ds){run=d===prev+1?run+1:1;max=Math.max(max,run);prev=d}
+  return {now:ds.length&&dayNum(today())-prev<=1?run:0,max}}
+function statsHTML({runs,best,worst}){
+  if(!runs.length)return `<div class="band" style="--c:${HOME}"><h4>No finished games yet</h4><p style="margin-top:8px">Play all five rounds and your best run and best answer show up here.</p></div>`;
+  const lab=p=>(PERIODS.find(x=>x[0]===p)||[p,p])[1],top=m=>runs.filter(r=>r.mode===m).reduce((a,r)=>!a||r.bank>a.bank?r:a,null);
+  const bd=top('d'),bv=top('v'),str=streaks(runs.filter(r=>r.mode==='d').map(r=>r.day)),part=runs.filter(r=>r.partial).length;
+  const num=(t,s,l)=>`<b class="${l?'l':''}" style="--n:${t.length}${s?`;--s:${s}px`:''}">${t}</b>`,days=n=>n+(n===1?' day':' days');
+  const ans=(k,p)=>`<p class="k">${k}</p><h4>${esc(p.name)}</h4>${num(sfmt(p.amt),46,p.amt<0)}<p>${chg(p.ret)} ${p.mode==='d'?'over 12 months':'in '+esc(lab(p.per))}${p.lev>1?` at ${+p.lev}×`:''}</p>`;
+  const bands=[bd&&`<p class="k">Best Daily · ${esc(dfmt(bd.day))}</p>${num(fmt(bd.bank),104)}`,
+    bv&&`<p class="k">Best Vault run · ${esc(lab(bv.per))}</p>${num(fmt(bv.bank))}`,
+    bd&&(str.now?`<p class="k">Daily streak · longest ${str.max}</p>${num(days(str.now))}`:`<p class="k">Longest Daily streak</p>${num(days(str.max))}`),
+    best[0]&&ans('Best answer',best[0]),worst[0]&&ans('Worst answer',worst[0])].filter(Boolean);
+  return bands.map((h,k)=>`<div class="band" style="--c:${[HOME,...COL][k]}">${h}${k<bands.length-1?'':`<p class="note">Saved for this browser since December 21, 2026. Clearing its data or switching device starts you over.${part?' Answers leave out '+(part===1?'1 early game that is':part+' early games that are')+' missing some picks.':''}</p>`}</div>`).join('')}
+if(FULL)$('stats').remove();else $('stats').onclick=e=>stats(e.currentTarget);
+async function stats(from){
+  let u='';try{u=localStorage.getItem('hr_uid')||''}catch(e){}
+  ev('stats');
+  const sh=panel(from,`<button class="back" id="shx">← Back</button><h3 class="vh" id="shq">Your stats</h3><div id="st" aria-live="polite"></div>`);sh.classList.add('sts');
+  const load=async()=>{const el=$('st');el.innerHTML=`<div class="band" style="--c:${HOME}"><p>Loading…</p></div>`;let h;
+    try{const ok=/^[0-9a-f]{16}$/.test(u),r=ok&&await fetch('/api/runs',{method:'POST',body:JSON.stringify({u})});if(ok&&!r.ok)throw 0;
+      const j=ok?await r.json():{runs:[],best:[],worst:[]};h=statsHTML(j)}catch(e){h=null}
+    if(!sh.isConnected)return;  // closed while loading
+    if(h!==null){el.innerHTML=h;return}
+    el.innerHTML=`<div class="band" style="--c:${HOME}"><p>Couldn't load your stats. Check your connection and try again.</p><button class="p" id="stry" style="margin-top:16px">Try again</button></div>`;$('stry').onclick=()=>{load();$('shx').focus()}};
+  load();
 }
 // Today's finished Daily run, kept on this device only (localStorage, never sent anywhere), so opening
 // the game again the same day goes straight to the result. Only the first finished run of the day is kept;
