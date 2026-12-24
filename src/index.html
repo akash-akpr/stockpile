@@ -170,7 +170,7 @@ input.bad{animation:shake .25s var(--out)}
 #stats,#stats2{width:100%;margin-top:12px}.btns #stats2{grid-column:1/-1;margin-top:0}
 .st .sum{gap:16px 32px;margin:12px 0}.st .sum b{font-size:clamp(40px,11vw,56px)}.st .sum .top1 b{font-size:clamp(64px,20vw,96px);margin-top:10px}
 .st .row{box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--fg) 22%,transparent)}.st .rr{grid-template-columns:minmax(0,1fr) auto}
-.st .foot{margin:28px 0 0}
+.st .gm{display:grid;grid-template-columns:1fr 1fr}.st .foot{margin:28px 0 0}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translate(-50%,8px);background:var(--fg);color:var(--bg);font:800 15px var(--sans);text-transform:uppercase;padding:12px 18px;opacity:0;transition:opacity .18s var(--out),transform .18s var(--out);pointer-events:none}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 /* Share bar: on phones and tablets the end screen's Share stays pinned to the bottom while the
@@ -673,13 +673,13 @@ function statsHTML({runs,best,worst}){
   const vault=VAULT.map(p=>top(runs.filter(r=>r.mode==='v'&&r.per===p.id))).filter(Boolean),str=streaks(daily.map(r=>r.day));
   const line=(r,sub)=>`<div class="row rr"><div><strong>${esc(name(r))}</strong><small>${sub}</small></div><em>${fmt(r.bank)}</em></div>`;
   const pick=p=>`<div class="row"><span class="tk">${esc(p.tk)}</span><div>${nm({1:p.name,4:p.lev})}
-    <small>${chg(p.ret)} ${p.mode==='d'?'over 12 months':'in '+esc(lab(p.per))} · <span class="nw">${esc(dfmt(p.day))}</span></small></div><em class="${p.amt<0?'l':''}">${sfmt(p.amt)}</em></div>`;
+    <small>${chg(p.ret)} ${p.mode==='d'?'over 12 months':'in '+esc(lab(p.per))}<br>${esc(dfmt(p.day))}</small></div><em class="${p.amt<0?'l':''}">${sfmt(p.amt)}</em></div>`;
   const num=(k,v)=>`<div><p class="k">${k}</p><b>${v.toLocaleString('en-US')}</b></div>`,part=runs.filter(r=>r.partial).length;
   return `<h3>Best runs</h3>${bd?`<div class="sum"><div class="top1"><p class="k">Daily · ${esc(dfmt(bd.day))}</p><b>${fmt(bd.bank)}</b></div></div>`:''}${vault.map(r=>line(r,esc(dfmt(r.day)))).join('')}
    ${best.length?`<h3>Best answers</h3>${best.map(pick).join('')}`:''}
    ${worst.length?`<h3>Worst answer</h3>${worst.map(pick).join('')}`:''}
    ${part?`<p class="note" style="margin-top:12px">${part===1?'1 early game is':part+' early games are'} missing some picks, so ${part===1?'it counts':'they count'} toward best runs but not answers.</p>`:''}
-   <h3>Games</h3><div class="sum">${num('Finished',runs.length)}${num('Days played',new Set(runs.map(r=>r.day)).size)}${num('Daily streak',str.now)}${num('Longest streak',str.max)}</div>
+   <h3>Games</h3><div class="sum gm">${num('Finished',runs.length)}${num('Days played',new Set(runs.map(r=>r.day)).size)}${num('Daily streak',str.now)}${num('Longest streak',str.max)}</div>
    <h3>Last ${runs.length>1?Math.min(10,runs.length)+' games':'game'}</h3>${runs.slice(0,10).map(r=>line(r,esc(dfmt(r.day))+(r.broke?` · out of money in round ${+r.broke}`:''))).join('')}
    <p class="note foot">Finished games since December 21, 2026, in this browser. Clearing its data or switching device starts you over.</p>`}
 async function stats(from){

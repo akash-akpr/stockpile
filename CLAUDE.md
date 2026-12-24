@@ -40,15 +40,17 @@ changes the page or git; code still goes through PRs.
   (docs/development.md "Price snapshot").
 - The page stays one self-contained HTML file, with no third-party requests: no
   external scripts, fonts or trackers. It may call our own Worker under
-  `/api/` (user decision 2026-12-24, replacing a list of exceptions). Every
-  endpoint is documented in worker/README.md: what is sent, kept and
-  returned. For all of them:
+  `/api/`, and nothing else. Every endpoint is documented in worker/README.md:
+  what is sent, kept and returned. Ask the user before sending or keeping
+  anything new about a player. For all of them:
   - A failed call never breaks the game; the page says so when the player is
     waiting on it.
   - Players are known only by a random ID in localStorage: no cookie, no IP
     kept, no account. The ID never goes in an address or a share link, since
     it's all that's needed to read a player's history.
-  - Typed text (cut to 40 characters) goes only in `guess` events.
+  - What is sent about a player is the random IDs, which game they played,
+    the companies matched and what they paid. Typed text (cut to 40
+    characters) goes only in `guess` events, never in runs.
   - Only the live site (`location.hostname` is `stockpilegame.app`) sends
     events and runs. dev.html, local serving and tests/play.cjs send nothing.
   - The public page (dist/index.html) never carries answers, only periods, name
