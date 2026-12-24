@@ -21,39 +21,24 @@ Updated 2026-12-24.
 - **Effort:** small. **Who:** user.
 - **Measure:** a PR with a failing `checks` job can't be merged.
 
-### Save every finished run on Cloudflare
+### Finish: save every finished run on Cloudflare
 
-First step of "Your stats page", worth doing well ahead of it.
+The code is built: the page sends each finished run to `/api/run`, and the
+Worker keeps it in a D1 database (worker/README.md "Finished runs"). First step
+of "Your stats page".
 
-- **Decided (user, 2026-12-24):** a player's history lives on Cloudflare and
-  the page fetches it. Runs are not saved in the browser. We add a database
-  for this.
-- **Why:** the stats page needs a complete, lasting record of each player's
-  runs.
-- **Evidence** (checked 2026-12-24): the usage events already hold most of it.
-  Since 2026-12-21 (UTC) they carry a player ID, each guess's ticker, each
-  round's result and each final total. But they are a log, not a database:
-  some rows are sampled out (729 of about 799 guesses stored) and rows expire
-  after about three months. A best run from spring would be gone by summer.
-- **Scope:**
-  - A Cloudflare D1 database (SQL) behind our existing Worker, one row per
-    finished run: player ID, game ID, mode, date, period, categories, total,
-    round it went broke in, and each pick's ticker, return, leverage and
-    payout as played.
-  - The page sends the whole run once, at the finish, to our own origin. The
-    Worker checks its shape and size and ignores a repeat of the same game ID.
-    One Daily per player per date counts. Live site only; a failed send never
-    affects the game.
-  - Fill in the runs since 2026-12-21 once from the usage events and the
-    published day files, before the oldest rows expire around March 2027.
-    Sampled-out guesses leave gaps: keep the total, mark the picks incomplete.
-  - Keep the usage events as they are, for the dashboard and miss report.
-- **Effort:** medium. **Who:** builder (database, Worker, page), tester,
-  reviewer (privacy and abuse).
-- **Measure:** tester finishes a Daily and a Vault run against a local Worker
-  and finds exactly two rows that match the result screens; a repeated send
-  adds none; a malformed one is refused; the game plays on with the Worker
-  down.
+- **Decided (user, 2026-12-24):** a player's history lives in a Cloudflare
+  database and the page fetches it. Runs are not saved in the browser.
+- **Why finish:** the live game saves nothing until this is set up, and older
+  games exist only in the usage events, which expire after about three months.
+- **Left to do:** create the database, deploy the Worker, merge the page
+  change, then fill in the games since 2026-12-21 once with
+  `scripts/analytics/backfill_runs.py`, before about March 2027. In a dry run
+  on 2026-12-24 it rebuilt all 31 games, 16 of them with picks missing because
+  the events are sampled. Their totals are right.
+- **Effort:** small. **Who:** user (go-ahead), builder.
+- **Measure:** a game finished on the live site adds exactly one row that
+  matches its result screen; the backfill adds the older ones.
 
 ### Honest "Beat X%" comparison (scoring change: ask the user first)
 
@@ -157,6 +142,8 @@ runs and their best answers.
   page works out the figures. The ID goes in the request body, never in a URL
   or a share link, because anyone who has it can read that player's history.
   If the fetch fails, the screen says so and the game still works.
+  Runs marked `partial` count toward best runs, not best answers. Names are
+  whatever the page sent, so escape them.
 - **Rules:** needs a third same-origin exception in CLAUDE.md, made in the PR
   that builds it. "Beat X%" on the public site is against simulated players,
   so the first version leaves it out. Past returns only, nothing that reads as
@@ -173,7 +160,7 @@ runs and their best answers.
   screen; an unknown ID returns nothing. A new `stats` event shows what share
   of players open it, and the usage dashboard shows whether they come back
   more over 7 days.
-- **Depends on:** "Save every finished run on Cloudflare". Easier after the
+- **Depends on:** "Finish: save every finished run on Cloudflare". Easier after the
   module split.
 - **Open decision (user):** shareable stats? Recommendation: not in the first
   version. Share links carry only numbers and period ids, so a card naming
@@ -197,7 +184,7 @@ version.
   and privacy).
 - **Measure:** a player signs in on a second device and sees the same runs;
   one player can't read another's; deleting an account removes its runs.
-- **Depends on:** "Save every finished run on Cloudflare" and "Your stats
+- **Depends on:** "Finish: save every finished run on Cloudflare" and "Your stats
   page". Worth starting once the `stats` event shows players open the page.
 
 ### Show the sharer's score to the friend who opens the link

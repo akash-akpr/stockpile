@@ -291,6 +291,11 @@ function ev(t,o){if(!LIVE)return;
   try{navigator.sendBeacon('/api/event',JSON.stringify({t,u:PLAYER,gm:GAME,day:DAY,per:PER,...o}))}catch(e){}}
 // One guess: what was typed, what happened (res), the ticker it matched, and seconds into the round.
 function gev(res,q,tk){const P=PROMPTS[S.i];ev('guess',{r:S.i+1,cat:P&&P.id,q:String(q||'').trim().slice(0,40),res,tk:tk||'',s:Math.round(SECS-left)})}
+// A finished run, sent whole to our own /api/run and kept in our database for the player's stats
+// (worker/src/runs.js): numbers and companies matched, no typed text. Live site only; a failed send is ignored.
+function sendRun(){if(!LIVE||!PLAYER||!GAME)return;const P=PROMPTS[0],n=S.broke>=0?S.broke+1:PROMPTS.length;
+  try{navigator.sendBeacon('/api/run',JSON.stringify({u:PLAYER,gm:GAME,m:MODE==='vault'?'v':'d',day:DAY,per:PER,a:P.start,z:P.end,bank:S.bank,broke:S.broke+1,
+    rounds:PROMPTS.slice(0,n).map((p,k)=>[p.id,(S.picks[k]||[]).map((i,j)=>{const it=p.items[i];return [it[0],it[1],it[3],it[4],S.amt[k][j],S.at[k][j]]})])}))}catch(e){}}
 // Days played in the last 7, counted on this device only, so returns can be measured without an ID.
 function d7(){try{const t=dayNum(DAY),ds=(JSON.parse(localStorage.getItem('hr_days')||'[]')).filter(d=>typeof d==='string'&&t-dayNum(d)<7&&t>=dayNum(d));
   if(!ds.includes(DAY))ds.push(DAY);localStorage.setItem('hr_days',JSON.stringify(ds));return ds.length}catch(e){return 0}}
@@ -690,7 +695,7 @@ let CMP=null;
 function end(back){
   scene(HOME);
   const c=cmp(CROWD,false);CMP=c;
-  if(!back){ev('finish',{bank:Math.round(S.bank),broke:S.broke>=0?S.broke+1:0});saveRun()}
+  if(!back){ev('finish',{bank:Math.round(S.bank),broke:S.broke>=0?S.broke+1:0});sendRun();saveRun()}
   // Once today's Daily is done, the Daily start screen only reopens it, so the second button offers the Vault.
   const vaultNext=MODE==='daily'&&VAULT.length>0&&doneToday();
   $('stage').innerHTML=`<div class="end split"><div class="side"><p class="k">${MODE==='vault'?'Vault':esc(DAY)} · ${esc(PROMPTS[0].y)} · Your $10,000 became</p>

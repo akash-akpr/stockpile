@@ -1,10 +1,12 @@
 // Checks the share-link Worker code in Node, with no Cloudflare account needed:
 //   node worker/test.mjs [folder]
 // Parses good and bad links, checks the preview page, draws sample cards and times them.
+// Also checks finished runs on /api/run (runs.js; needs Node 22.13+ for node:sqlite).
 // Also checks /api/day/ and /api/vault/ (puzzle.js) against dist/keys, if built.
 // With a folder, the sample cards are saved there as PNGs to look at.
 import { writeFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import * as puzzle from './src/puzzle.js';
+import * as runs from './src/runs.js';
 import { parse, page, card, words } from './src/share.js';
 import worker from './src/index.js';
 
@@ -83,6 +85,41 @@ await post({ t: 'round', u: U, q: 'should not be kept', r: 1 });
 ok('typed text only kept on guess events', rows.at(-1).blobs[6] === '');
 ok('unknown event: 400', (await post({ t: 'other', u: U })).status === 400);
 ok('other origin: 403', (await post({ t: 'guess', u: U }, 'https://evil.example')).status === 403);
+
+// Finished runs: /api/run, against the real table in an in-memory SQLite (D1 is SQLite).
+{
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(':memory:');
+  db.exec(readFileSync(new URL('./migrations/0001_runs.sql', import.meta.url), 'utf8'));
+  const DB = { prepare: q => ({ bind: (...v) => ({ run: async () => db.prepare(q).run(...v) }) }) };
+  const now = Date.parse('2026-12-24T12:00:00Z');
+  const send = (body, e = { DB }, headers = { Origin: 'https://stockpilegame.app' }) => runs.handle(new Request('https://stockpilegame.app/api/run',
+    { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers }), e, now).then(r => r.status);
+  const count = () => db.prepare('SELECT COUNT(*) AS n FROM runs').get().n;
+  const run = { u: U, gm: G, m: 'd', day: '2026-12-24', per: '12m', a: '2025-12-23', z: '2026-12-22', bank: 11500, broke: 0,
+    rounds: [['semis', [['NVDA', 'Nvidia', 0.8, 1, 2000, 3.2]]], ['banks', [['JPM', 'JPMorgan', -0.1, 2, -500, 12]]], ['cars', []], ['food', []], ['toys', []]] };
+  ok('run: saved', await send(run) === 204 && count() === 1);
+  const got = db.prepare('SELECT * FROM runs').get();
+  ok('run: row matches what was sent', got.player === U && got.game === G && got.bank === 11500 && got.day === '2026-12-24' && got.per_end === '2026-12-22' && got.at === now
+    && got.partial === 0 && got.rounds === JSON.stringify(run.rounds), JSON.stringify(got));
+  ok('run: the same game sent twice adds nothing', await send(run) === 204 && count() === 1);
+  ok('run: a second Daily that date adds nothing', await send({ ...run, gm: '1'.repeat(16) }) === 204 && count() === 1);
+  ok('run: Vault runs all count', await send({ ...run, gm: '2'.repeat(16), m: 'v', per: '2024' }) === 204 && await send({ ...run, gm: '3'.repeat(16), m: 'v', per: '2024' }) === 204 && count() === 3);
+  ok('run: another player\'s Daily counts', await send({ ...run, u: 'a'.repeat(16), gm: '4'.repeat(16) }) === 204 && count() === 4);
+  const bust = { ...run, u: 'b'.repeat(16), gm: '5'.repeat(16), bank: 0, broke: 2, rounds: [['semis', [['X', 'X Co', -0.9, 3, -10000, 1]]], ['banks', []]] };
+  ok('run: out of money, only the rounds played', await send(bust) === 204 && count() === 5);
+  const pick = p => ({ ...run, gm: '6'.repeat(16), m: 'v', bank: 10000 + p[4], rounds: [['semis', [p]], ...run.rounds.slice(2), ['x', []]] });
+  for (const [why, bad] of Object.entries({
+    'not JSON': '{', 'null': 'null', 'no player': { ...run, u: '' }, 'bad game ID': { ...run, gm: 'x' }, 'bad mode': { ...run, m: 'x' }, 'future day': { ...run, day: '2026-12-26' },
+    'old day': { ...run, day: '2026-12-10' }, 'no such date': { ...run, day: '2026-02-30' }, 'too few rounds': { ...run, rounds: run.rounds.slice(0, 4) },
+    'total that does not add up': { ...run, bank: 99999 }, 'broke with money left': { ...run, broke: 5 }, 'bad ticker': pick(['<b>', 'B', 0, 1, 0, 1]),
+    'control characters in a name': pick(['B', 'a\nb', 0, 1, 0, 1]), 'long name': pick(['B', 'x'.repeat(81), 0, 1, 0, 1]), 'text for a number': pick(['B', 'B', '1', 1, 0, 1]),
+  })) ok(`run: refuses ${why}`, await send(bad) === 400 && count() === 5);
+  ok('run: too big 413', await send(' '.repeat(70000)) === 413);
+  ok('run: other origin 403', await send(run, { DB }, { Origin: 'https://evil.example' }) === 403);
+  ok('run: no database, or one that fails, 503 not a crash', await send(run, {}) === 503 && await send(run, { DB: { prepare() { throw new Error('down'); } } }) === 503);
+  ok('router: /api/run goes to runs, GET refused', (await get('/api/run')).status === 405);
+}
 
 // Puzzle data: /api/day/ and /api/vault/, served from a stand-in R2 bucket over dist/keys
 // (run `python3 scripts/build_keys.py` first; skipped if it hasn't been built).

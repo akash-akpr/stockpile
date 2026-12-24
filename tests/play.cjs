@@ -468,6 +468,34 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
   ok('opening the page afresh starts at the Daily',await p.getAttribute('#modes button[data-k=daily]','aria-checked')==='true');
   ok('refresh: no page errors',er.length===0,er.join(' | '));
   await c.close()}
+ // Finished runs, as the live site sends them. The page is served under the real address from local files and
+ // sendBeacon is replaced by a recorder before the page loads, so nothing leaves this machine.
+ {const runs=await import(path.resolve(__dirname,'../worker/src/runs.js')),site='https://stockpilegame.app/';let served=[],lose=false;
+  const c=await b.newContext({viewport:{width:1280,height:900}});
+  await c.route(/.*/,async r=>{const u=r.request().url();if(u===site)return r.fulfill({status:200,contentType:'text/html',body:fs.readFileSync(path.join(DIST,'index.html'),'utf8')});
+   if(!/\/api\/(day|vault)\//.test(u))return r.abort();
+   const j=await (await puzzle.handle(new Request(u),{KEYS})).json();if(lose)j.rounds[0].letter='',j.rounds[0].items.push(...[0,1,2,3].map(k=>['ZZ'+k,'Zzloser'+k,[],-1,3,'']));
+   served=j.rounds;r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(j)})});
+  await c.addInitScript(()=>{const k='test_sent';navigator.sendBeacon=(u,d)=>{localStorage.setItem(k,JSON.stringify([...JSON.parse(localStorage.getItem(k)||'[]'),[u,d]]));return true}});
+  const p=await c.newPage();await p.clock.install();await p.goto(site);
+  const sent=async()=>(await p.evaluate(()=>JSON.parse(localStorage.getItem('test_sent')||'[]'))).filter(x=>x[0]==='/api/run').map(x=>x[1]);
+  const play=async()=>{await p.click('#go');for(let r=0;r<5;r++){await p.waitForSelector('#q');
+    for(const n of served[r].items.filter(it=>it[3]>0).slice(0,2).map(it=>it[0])){await p.fill('#q',n);await p.press('#q','Enter')}
+    await p.clock.fastForward(31000);await p.click('#nx')}await p.waitForSelector('#total')};
+  await play();let out=await sent();const day=out[0]&&runs.parse(out[0]),bank=money(await p.textContent('#total'));
+  ok('finished Daily: sent once and the Worker accepts it',out.length===1&&!!day&&day.mode==='d',out.join(' ').slice(0,300));
+  const shown=await p.$$eval('.pk',e=>e.map(x=>x.textContent)),kept=day?JSON.parse(day.rounds).flatMap(r=>r[1]):[];
+  ok('finished Daily: total and every pick match the result screen',!!day&&day.bank===bank&&kept.length>0&&kept.length===shown.length&&kept.every((k,j)=>shown[j].startsWith(k[0]+' ')&&money(shown[j].slice(k[0].length+1))===k[4]),JSON.stringify([shown,kept]).slice(0,400));
+  await p.reload();await p.waitForSelector('#total');
+  ok('finished Daily: reopening the result sends nothing',(await sent()).length===1);
+  await p.click('#again');await play();out=await sent();const v=out[1]&&runs.parse(out[1]);
+  ok('finished Vault run: sent once and the Worker accepts it',out.length===2&&!!v&&v.mode==='v'&&v.player===day.player&&v.game!==day.game&&v.bank===money(await p.textContent('#total')),String(out[1]).slice(0,300));
+  // Four total losses at the full stake: the run ends in round 1.
+  lose=true;await p.click('#again');await p.click('#go');await p.waitForSelector('#q');
+  for(let k=0;k<4;k++){await p.fill('#q','ZZ'+k);await p.press('#q','Enter')}
+  await p.clock.fastForward(2000);await p.waitForSelector('#total');out=await sent();const bust=out[2]&&runs.parse(out[2]);
+  ok('out of money: the short run is accepted',out.length===3&&!!bust&&bust.broke===1&&bust.bank===0&&JSON.parse(bust.rounds).length===1,String(out[2]).slice(0,300));
+  await c.close()}
  // After a monthly refresh, today's frozen day file still covers the old window: the date line and the rounds
  // follow the file's own period, not the page's.
  {const c=await b.newContext({viewport:{width:1280,height:900}});

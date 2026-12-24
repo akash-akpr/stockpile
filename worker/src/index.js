@@ -1,4 +1,4 @@
-// Stockpile's Worker: usage events on /api/event, share-link previews on /r/ (share.js), and
+// Stockpile's Worker: usage events on /api/event, finished runs on /api/run (runs.js), share-link previews on /r/ (share.js), and
 // puzzle data on /api/day/ and /api/vault/ (puzzle.js).
 //
 // Usage events. The page sends small JSON beacons to /api/event on
@@ -9,6 +9,7 @@
 // fields below are kept. Anything else is dropped.
 import { handle as share } from './share.js';
 import { handle as puzzle } from './puzzle.js';
+import { handle as runs } from './runs.js';
 import { handle as report } from './report.js';
 
 const TYPES = new Set(['start', 'round', 'guess', 'finish', 'share', 'again']);
@@ -50,6 +51,7 @@ export default {
     if (url.pathname.startsWith('/r/')) return share(req, ctx);
     if (url.pathname.startsWith('/api/day/') || url.pathname.startsWith('/api/vault/')) return puzzle(req, env);
     if (url.pathname.startsWith('/api/report/')) return report(req, env);
+    if (url.pathname === '/api/run') return runs(req, env);
     if (url.pathname !== '/api/event') return new Response('Not found', { status: 404 });
     if (req.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } });
     const origin = req.headers.get('Origin');
