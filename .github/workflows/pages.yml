@@ -67,9 +67,8 @@ jobs:
           mkdir _site
           cp dist/index.html _site/index.html
           test ! -e _site/dev.html && test ! -e _site/artifact.html
-          # The public page must carry no answers (only periods, name hashes and generic words).
-          # Check only the inlined DATA line, so a word in the page's code can't trip it.
-          grep '^const DATA=' _site/index.html | python3 -c 'import json,sys; l=sys.stdin.read(); d=json.loads(l[len("const DATA="):].strip().rstrip(";")); assert sorted(d)==["gen","periods","pool"], sorted(d)'
+          # The public page must carry no answers (checks.yml runs this on every PR too).
+          python3 scripts/check_public_page.py _site/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

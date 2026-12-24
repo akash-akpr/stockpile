@@ -25,7 +25,8 @@ There are two modes. **Daily**: everyone gets the same 5 categories each day, wi
 | `scripts/publish_keys.py` | Uploads `dist/keys/` to R2 (`keys/`) in the daily workflow: only new or changed files, and never a day that has started anywhere (UTC+14) once it's up. |
 | `scripts/data_guard.py` | The daily workflow's last data check before publishing: priced answers per category and period against main's answer key, impossible returns, and days left in the schedule. |
 | `worker/` | The Cloudflare Worker: usage events, share-link previews and the puzzle data endpoints `/api/day/` and `/api/vault/` (see `worker/README.md`). |
-| `scripts/build_page.py` | Writes `dist/index.html` (the public page: periods, name hashes and generic words only), and `dist/dev.html` and `dist/artifact.html` (the whole key inlined). |
+| `scripts/build_page.py` | Writes `dist/index.html` (the public page: periods, name hashes, generic words and no-stock notes only), and `dist/dev.html` and `dist/artifact.html` (the whole key inlined). |
+| `scripts/check_public_page.py` | Fails if the public page inlines any data field not on its allowed list (so no answers leak). Run by `checks.yml` on PRs and by `pages.yml` before deploying. |
 | `scripts/validate_categories.py` | Checks the category config against downloaded prices: dead or delisted tickers, names or aliases that mean two companies in one round, and thin rounds. `--names` lists every ticker with Yahoo's name for it; `--no-prices` runs only the checks that don't need `data/raw/` (as CI does). Run after `make prices`; exits 1 on any FAIL. |
 | `scripts/analysis/balance.py` | Flags thin or lopsided rounds per category and period in `data/prompts.json` and compares returns and leverage with an older build. Run from the repo root after `make` (see below). |
 | `reports/balance/` | Saved balance reports. |
