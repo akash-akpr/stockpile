@@ -25,40 +25,55 @@ Updated 2026-12-24.
 
 First step of "Your stats page", worth doing well ahead of it.
 
-- **Why:** nothing can be shown for games played before we start saving.
+- **Why:** the page needs a complete record of each player's runs, and the
+  browser doesn't keep one.
 - **Evidence:** the browser keeps only one finished Daily run (`hr_daily`,
   overwritten by the next day's) and the days played in the last 7
-  (`hr_days`). Vault runs are never saved. Our usage events can't fill the
-  gap: the page can't read them back and they last about three months.
+  (`hr_days`). Vault runs are never saved.
+- **What the Cloudflare logs already hold** (checked 2026-12-24): since
+  2026-12-21 (UTC), events carry a player ID, with each guess's ticker, each
+  round's result and each final total. The published day files can turn Daily
+  tickers back into returns. So past runs are mostly recoverable, but the logs
+  don't replace saving: some rows are already sampled out (729 of about 799
+  guesses stored), rows expire after about three months, and the page can't
+  read them. They use the same browser-held ID, so they don't survive a
+  cleared browser either.
 - **Scope:**
   - A list in localStorage with one entry per counted run: mode, date played,
     period and its dates, categories, total, whether it went broke, and each
     pick's company name, ticker, return, leverage and payout. Save the numbers
     as played, because the Daily's returns move every day.
-  - Count the first finished Daily run of each date and every finished Vault
-    run. Each run is saved once, even after a refresh. Dev runs are not saved.
+  - Count each date's finished Daily run and every finished Vault run. Each
+    run is saved once, even after a refresh. Dev runs are not saved.
   - Device only, never sent. No visible change and no rule change.
   - A full or broken store never affects the game. Cap the list, and keep
     personal bests and days played outside the cap.
 - **Effort:** small. **Who:** builder, tester, reviewer.
-- **Measure:** tester plays a Daily, replays it and plays a Vault run, and
-  finds exactly two entries that match the result screens; a corrupted entry
+- **Measure:** tester plays a Daily, reopens its result and plays a Vault
+  run, and finds exactly two entries that match the result screens; a corrupted entry
   doesn't break the game; no new network requests.
-- **Open decision (user):** do this now, ahead of the page? Recommendation:
-  yes.
+- **Open decisions (user):**
+  1. Do this now, ahead of the page? Recommendation: yes.
+  2. Also fill in earlier runs from the logs? It needs a new Worker endpoint
+     that returns a player's own runs by player ID, and an exception to the
+     page's request rule in CLAUDE.md. Recommendation: skip it if saving starts
+     soon (13 players and 31 finished games so far); otherwise do it once,
+     before the oldest rows expire around March 2027.
 
 ### Honest "Beat X%" comparison (scoring change: ask the user first)
 
 - **Why:** guesses are free and the average payout is positive in every
   period and leverage tier, so naming many valid companies beats most of the
-  simulated crowd. You can also replay after seeing every answer.
+  simulated crowd.
 - **Evidence:** 2026-12-17 review: 8 random valid companies per round beat
   80 to 100% of the crowd, which names only 1 to 4 mostly famous companies.
 - **Scope (options to choose from):**
   - Make the simulated crowd closer to real play (more picks, less fame
     bias).
-  - Count only the first play of a day. Mark replays as practice and leave
-    them out of the share text.
+  - Close the Daily restart gap. A finished Daily can't be replayed, but one
+    left before the end can be started again from a new tab, with the answers
+    from its finished rounds already seen. Save the run after each round and
+    resume it.
   - Put a cost or cap on guesses. This changes the scoring rules, so it needs
     the user's sign-off.
 - **Effort:** medium. **Who:** game-balance (measure), product-manager (pick
@@ -129,15 +144,15 @@ runs and their best answers.
 
 - **Why:** a reason to come back, and a record of the calls you got right
   ("I knew that one would rip"), which is the fun of the game.
-- **Evidence:** the user request. The game keeps no history today, and we
+- **Evidence:** the user request. The page keeps no history today, and we
   have no data yet on whether players would open it.
 - **Scope, first version** (a screen inside the game, opened from the start
   and result screens, labelled "on this device"), in this order:
-  1. **Best answers:** your top 5 picks by payout, each with company, return,
+  1. **Best runs** (first: user decision 2026-12-24): best Daily total, and
+     best Vault total for each year, each with its date. Never add or average
+     Daily and Vault together: they play different returns and categories.
+  2. **Best answers:** your top 5 picks by payout, each with company, return,
      date and period. Then your one worst pick.
-  2. **Best runs:** best Daily total, and best Vault total for each year, each
-     with its date. Never add or average Daily and Vault together: they play
-     different returns and categories.
   3. **Habit:** games played, days played, current and longest Daily streak.
   4. **Recent runs:** the last 10, with mode, period and total.
 - **Can wait:** categories you're strongest and weakest in, averages and a
@@ -158,15 +173,12 @@ runs and their best answers.
   shows whether they come back more over 7 days.
 - **Depends on:** "Start saving run history". Easier after the module split.
 - **Open decisions (user):**
-  1. Which runs count toward bests? Recommendation: the first finished Daily
-     of a date and every Vault run. Daily replays don't count, since the
-     answers have been seen.
-  2. This device only, or across devices? Recommendation: this device only.
+  1. This device only, or across devices? Recommendation: this device only.
      Across devices needs accounts or a server read of player data, and our
      player ID is unauthenticated.
-  3. Show streaks, given that the browser can lose them? Recommendation: yes,
+  2. Show streaks, given that the browser can lose them? Recommendation: yes,
      labelled "on this device".
-  4. Shareable stats? Recommendation: not in the first version. Share links
+  3. Shareable stats? Recommendation: not in the first version. Share links
      carry only numbers and period ids, so a card naming companies would need
      a rule change.
 
