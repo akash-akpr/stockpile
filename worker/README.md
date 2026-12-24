@@ -1,8 +1,9 @@
-# Stockpile Worker: usage events, share previews and puzzle data
+# Stockpile Worker: usage events, finished runs, share previews and puzzle data
 
-A Cloudflare Worker on four paths of `stockpilegame.app`: `/api/event` (below),
-`/r/*`, the share links (see "Share links"), and `/api/day/*` and
-`/api/vault/*`, the puzzle data (see "Puzzle data").
+A Cloudflare Worker on six paths of `stockpilegame.app`: `/api/event` (below),
+`/api/run` (see "Finished runs"), `/r/*`, the share links (see "Share links"),
+`/api/day/*` and `/api/vault/*`, the puzzle data (see "Puzzle data"), and
+`/api/report/*`, the weekly email's unsubscribe link (`src/report.js`).
 
 ## Usage events
 
@@ -44,6 +45,38 @@ Columns: `blob1` event, `blob2` day, `blob3` period, `blob4` category,
 (the event name for old rows and if the ID is missing), so sampling keeps or
 drops a player's events together. Analytics Engine keeps rows for about three
 months.
+
+## Finished runs
+
+When a game ends, the live page sends the whole run once to `/api/run`, and
+`src/runs.js` keeps it as one row of the `runs` table in the D1 database
+`stockpile-runs` (binding `DB`, table in `migrations/`). Unlike the usage
+events, rows aren't sampled and don't expire. They are for the player's own
+stats page (docs/roadmap.md "Your stats page"); nothing reads them back yet.
+
+- A row holds the player and game IDs, Daily or Vault, date, period and its
+  dates, final money, the round the money ran out in, and per round the
+  category and each company matched (ticker, name, return, leverage, dollars,
+  seconds). No typed text, cookie or IP.
+- The same game sent twice is kept once. Only a player's first finished Daily
+  for a date is kept; every finished Vault run is.
+- The Worker refuses a run with a bad shape, a date that isn't current, or
+  picks that don't add up to the total. It doesn't check the picks against the
+  answer key, so the rows aren't proof of a score and can't feed a ranking.
+- A failed send is lost: the page keeps no copy.
+
+The database was created on 2026-12-24 (its ID is in `wrangler.toml`). After
+adding a migration, apply it before deploying:
+
+```sh
+cd worker
+npx wrangler d1 migrations apply stockpile-runs --remote
+```
+
+Games finished between 2026-12-21 and the launch on 2026-12-24 were filled in
+from the usage events with `scripts/analytics/backfill_runs.py` (safe to run
+again). Events are sampled, so about half of those runs have picks missing
+(`partial` = 1); their totals are right.
 
 ## Share links
 
@@ -121,6 +154,8 @@ Deploy the Worker, and let the deploy job upload the puzzle data, before
 merging a page change that fetches `/api/day/` or `/api/vault/`.
 
 Check it:
+`curl -s -o /dev/null -w '%{http_code}' -X POST https://stockpilegame.app/api/run -d '{}'`
+returns 400,
 `curl -i -X POST https://stockpilegame.app/api/event -d '{"t":"share"}'`
 returns 204,
 `curl -s https://stockpilegame.app/api/day/$(date -u +%F) | head -c 80` shows

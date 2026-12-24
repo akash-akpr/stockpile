@@ -1,7 +1,7 @@
 # Cloudflare Worker for Stockpile usage events and share-link previews. Deploy from this folder:
 #   npx wrangler login     (once)
 #   npx wrangler deploy
-# GitHub Pages keeps serving the game; only /api/event, /api/day/*, /api/vault/*, /api/report/* and /r/* go to this Worker.
+# GitHub Pages keeps serving the game; only /api/event, /api/run, /api/day/*, /api/vault/*, /api/report/* and /r/* go to this Worker.
 name = "stockpile-events"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
@@ -10,6 +10,7 @@ routes = [
   { pattern = "stockpilegame.app/api/event", zone_name = "stockpilegame.app" },
   { pattern = "stockpilegame.app/r/*", zone_name = "stockpilegame.app" },
   { pattern = "stockpilegame.app/api/day/*", zone_name = "stockpilegame.app" },
+  { pattern = "stockpilegame.app/api/run", zone_name = "stockpilegame.app" },
   { pattern = "stockpilegame.app/api/vault/*", zone_name = "stockpilegame.app" },
   { pattern = "stockpilegame.app/api/report/*", zone_name = "stockpilegame.app" },
 ]
@@ -20,10 +21,16 @@ routes = [
 binding = "KEYS"
 bucket_name = "stockpile-data"
 
+# Finished runs (worker/src/runs.js). Tables: worker/migrations.
+[[d1_databases]]
+binding = "DB"
+database_name = "stockpile-runs"
+database_id = "9664a3a0-bf9b-4679-971d-a47e77a90f1e"
+
 [[analytics_engine_datasets]]
 binding = "EVENTS"
 dataset = "stockpile_events"
 
-# No request logs: the Worker stores nothing beyond the dataset rows.
+# No request logs: the Worker stores nothing beyond the dataset and database rows.
 [observability]
 enabled = false
