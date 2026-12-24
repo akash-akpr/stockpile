@@ -769,6 +769,34 @@
    "things-that-fly",
    "china",
    "outdoors"
+  ],
+  "2027-03-21": [
+   "news",
+   "grocery-stores",
+   "travel",
+   "europe",
+   "kitchen"
+  ],
+  "2027-03-22": [
+   "pets",
+   "everyday-words",
+   "drug-brands",
+   "drinks",
+   "letter-p"
+  ],
+  "2027-03-23": [
+   "letter-t",
+   "oil-gas",
+   "wall-street",
+   "letter-a",
+   "side-hustle"
+  ],
+  "2027-03-24": [
+   "back-to-school",
+   "gadgets",
+   "apps",
+   "beauty",
+   "clean-energy"
   ]
  },
  "note": "Written by scripts/schedule.py. Days already listed never change; extend appends."
