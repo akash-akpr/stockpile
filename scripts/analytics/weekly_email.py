@@ -12,6 +12,7 @@ to REPORT_TO. Setup: docs/development.md "Weekly email".
 Settings, from the environment or ~/.config/stockpile/report.env (never in git: the repo is public):
     REPORT_TO       your address, a verified destination address in Cloudflare
     CF_EMAIL_TOKEN  a token that can send email (CF_API_TOKEN if unset)
+CF_API_TOKEN, from cf.env as for dashboard.py, also needs R2 edit on the stockpile-data bucket.
 Being unsubscribed is the R2 object report/unsubscribed, written by worker/src/report.js. If that
 can't be checked, nothing is sent. The email has totals and typed guesses, never player IDs.
 """
@@ -23,7 +24,7 @@ import sys
 import urllib.error
 import urllib.request
 from collections import Counter, defaultdict
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from html import escape
 from pathlib import Path
 
@@ -105,7 +106,7 @@ def summarise(rows, today):
         for r in x:
             if r[1] == "guess":
                 res[r[8]] += r[-1]
-        typed = res.total() - res["confirm"]  # a confirm follows its own "ask", so it isn't a new guess
+        typed = sum(res.values()) - res["confirm"]  # a confirm follows its own "ask", so it isn't a new guess
         return {"rows": x, "players": len(players), "new": sum(first[p] >= start for p in players),
                 "back": sum(any(d < max(e for e in days_played[p] if e < end) for d in days_played[p]) for p in players),
                 "games": len(games), "finished": having("finish"), "shared": having("share"),
@@ -159,21 +160,25 @@ def build(rows, traffic, titles, today):
         sections.append(("Top guesses not on the list", ["Typed", "Round", "Times"],
                          [[t, titles.get(c, c), str(n)] for (t, c), n in miss.most_common(8)]))
     many = lambda n, word: f"{n} {word}{'' if n == 1 else 's'}"
+    if start - timedelta(days=7) <= IDS_BEGAN:
+        sections[0] += ("Players, games and guesses have only been counted since Dec 20.",)
     return f"Stockpile, {span}: {many(w['players'], 'player')}, {many(w['games'], 'game')}", sections
 
 
 NOTE = "* Different IP addresses Cloudflare saw, by UTC day. Includes bots."
+IDS_BEGAN = date(2026, 12, 20)  # events before this carry no player or game ID
 
 
 def render(subject, sections, link):
     cell = 'style="padding:4px 16px 4px 0;text-align:left;border-bottom:1px solid #ddd"'
     h = [f'<div style="font:15px/1.5 system-ui,sans-serif;max-width:560px"><h1 style="font-size:20px">{escape(subject)}</h1>']
     t = [subject, ""]
-    for title, head, body in sections:
+    for title, head, body, *note in sections:
         h.append(f'<h2 style="font-size:16px;margin:24px 0 4px">{escape(title)}</h2><table style="border-collapse:collapse"><tr>'
                  + "".join(f"<th {cell}>{escape(c)}</th>" for c in head) + "</tr>"
-                 + "".join("<tr>" + "".join(f"<td {cell}>{escape(c)}</td>" for c in r) + "</tr>" for r in body) + "</table>")
-        t += [title.upper(), *(f"{r[0]}: " + ", ".join(f"{v} ({c.lower().rstrip('*')})" for c, v in zip(head[1:], r[1:])) for r in body), ""]
+                 + "".join("<tr>" + "".join(f"<td {cell}>{escape(c)}</td>" for c in r) + "</tr>" for r in body) + "</table>"
+                 + "".join(f'<p style="color:#666;font-size:13px">{escape(n)}</p>' for n in note))
+        t += [title.upper(), *(f"{r[0]}: " + ", ".join(f"{v} ({c.lower().rstrip('*')})" for c, v in zip(head[1:], r[1:])) for r in body), *note, ""]
     more = "For charts, run make dashboard on your Mac."
     h.append(f'<p>{more}</p><p style="color:#666;font-size:13px">{NOTE}</p>'
              f'<p style="color:#666;font-size:13px">You get this every Monday. <a href="{escape(link)}">Unsubscribe</a></p></div>')

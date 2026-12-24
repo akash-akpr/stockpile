@@ -190,7 +190,8 @@ publish it. Options: `make dashboard ARGS="--days 30 --no-open"`.
 The same Monday job then runs `scripts/analytics/weekly_email.py`, which emails
 the maintainer the last 7 full days against the 7 before: players, games,
 finishes, shares, hardest rounds and top misses. It has typed guesses but no
-player IDs. It goes through Cloudflare Email Sending, which is free to a verified
+player IDs; unlike the dashboard, those guesses leave the Mac for your inbox.
+It goes through Cloudflare Email Sending, which is free to a verified
 address. The Mac has to be on; a job missed while it sleeps runs when it wakes.
 
 Set up once:
@@ -198,7 +199,8 @@ Set up once:
 1. Cloudflare dashboard, Email Service: onboard `stockpilegame.app` under Email
    Sending (it adds DNS records on `cf-bounce` and `_dmarc`), and add your address
    as a destination address, then click the link Cloudflare emails you.
-2. Create an API token that can send email.
+2. Create an API token with Email Sending: Edit. The `CF_API_TOKEN` in `cf.env` also
+   needs R2 edit on the `stockpile-data` bucket, to read and set the unsubscribe switch.
 3. Put both in `~/.config/stockpile/report.env` (chmod 600), never in the repo:
    `REPORT_TO=<your address>` and `CF_EMAIL_TOKEN=<token>`.
 4. Deploy the Worker (`worker/README.md`), so the unsubscribe link works.
