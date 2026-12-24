@@ -23,6 +23,8 @@ window.devMatch=(k,q)=>{const p=RAW[k],its=p.items,r=match(q,its.map(it=>[...key
 // Type `name` into category k alone, over period pid, as a player would: what the page said and showed.
 window.devPlay=(k,pid,name)=>{setRounds(cut([k],pid),pid);S=fresh();S.phase='play';play();$('q').value=name;submit();clearInterval(timer);
   return {chip:$('chips').textContent,msg:$('msg').textContent}};
+// End the round devPlay started, as the clock would.
+window.devEnd=()=>{stopClock();roundEnd()};
 window.devNorm=norm;
 
 const css=document.createElement('style');

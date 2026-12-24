@@ -59,8 +59,18 @@ def b36(n):
             return out
 
 
+def notes():
+    """config/no_stock_notes.json packed for the page: {"rest of the sentence": "Brand|*Brand"}, * for a leading "The"."""
+    out = {}
+    for b, t in json.loads((ROOT / "config/no_stock_notes.json").read_text()).items():
+        the = t.startswith(f"The {b} ")
+        assert the or t.startswith(b + " "), f"no_stock_notes: the note for {b!r} must start with the brand"
+        out.setdefault(t[len(b) + (5 if the else 1):], []).append(("*" if the else "") + b)
+    return {t: "|".join(bs) for t, bs in sorted(out.items())}
+
+
 def shell(data):
-    """The public page's DATA: periods, pool hashes, generic words. No categories, answers or schedule."""
+    """The public page's DATA: periods, pool hashes, generic words, no-stock notes. No categories, answers or schedule."""
     owners = {}
     for p in data["prompts"]:
         for it in p["items"]:
@@ -82,16 +92,18 @@ def shell(data):
                 if len(w) > 1 and len(w[0]) >= 4:
                     firsts.setdefault(w[0], set()).add(it[0])
     gen = sorted(w for w, ts in firsts.items() if len(ts) >= 3)
-    return {"periods": data["periods"], "pool": " ".join(sorted(pool)), "gen": gen}
+    return {"periods": data["periods"], "pool": " ".join(sorted(pool)), "gen": gen, "notes": data["notes"]}
 
 
 def main():
     src = (ROOT / "src/index.html").read_text()
     assert src.count(MARK) == 1, "src/index.html must contain the data marker exactly once"
     assert src.count(DEV) == 1, "src/index.html must contain the dev marker exactly once"
-    raw = (ROOT / "data/prompts.json").read_text()
+    data = json.loads((ROOT / "data/prompts.json").read_text())
+    data["notes"] = notes()
+    raw = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
     full = raw.replace("<", "\\u003c")
-    public = json.dumps(shell(json.loads(raw)), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    public = json.dumps(shell(data), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     dev = (ROOT / "src/dev.js").read_text()
     assert "</script" not in dev.lower(), "src/dev.js must not contain </script"
     (ROOT / "dist").mkdir(exist_ok=True)

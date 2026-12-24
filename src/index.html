@@ -103,6 +103,9 @@ input.bad{animation:shake .25s var(--out)}
 .sum b{display:inline-block;font:800 clamp(52px,15vw,80px)/.9 var(--cond);font-variant-numeric:tabular-nums}
 .board{max-height:48vh;overflow:auto;margin:0 -16px 22px -18px;padding:6px 16px 4px 18px}
 .note{font-size:14px;font-weight:500;margin:0 0 12px}
+.noh{font-size:22px;margin:0 0 8px}
+.nos{list-style:none;margin:0 0 22px;padding:0;font-size:15px;font-weight:500}
+.nos li{padding:4px 0}
 #lerr{margin:10px 0 0}
 .big:focus{outline:none}
 /* end */
@@ -270,7 +273,7 @@ const roundTot=k=>(S.amt[k]||[]).reduce((a,v)=>a+v,0);
 const skipped=k=>S.broke>=0&&k>S.broke;
 const brokeTxt=()=>S.broke>=0?`Out of money in round ${S.broke+1} of ${PROMPTS.length}`:'';
 // at[k][j]: seconds into round k when pick j was made (for the money graph).
-const fresh=()=>({i:0,bank:START,picks:[],amt:[],at:[],broke:-1,phase:'intro'});
+const fresh=()=>({i:0,bank:START,picks:[],amt:[],at:[],no:[],broke:-1,phase:'intro'});
 let S=fresh(),timer=null,left=SECS,shown=START,raf=null,tickT=null;
 // Sound: short synthesized tones, no audio files. Off switch is remembered.
 let AC=null,SND=true;try{SND=localStorage.getItem('hr_sound')!=='off'}catch(e){}
@@ -384,6 +387,11 @@ function owners(q){if(FULL){const o=poolKeys().get(q);return o?{has:t=>o.has(t),
   const H=PH||(PH=new Set((DATA.pool||'').split(' ')));
   return H.has(hash(q).toString(36))?{has:t=>!!t&&H.has(hash(q+'|'+t).toString(36)),nb:H.has(hash(q+'|').toString(36))}:null}
 // Every no-stock brand in the pool, by its normalised name, as players see it ("Nordstrom"). FULL builds only.
+// Why each no-stock brand has no stock: DATA.notes is {"rest of the sentence": "Brand|*Brand"} (* puts "The" in front).
+const NOTES=new Map();for(const [t,bs] of Object.entries(DATA.notes||{}))bs.split('|').forEach(b=>{const n=b.replace('*','');NOTES.set(norm(n),(b[0]==='*'?'The ':'')+n+' '+t)});
+// The line a player sees for one. In a year before a stock went away, it says why it still doesn't count.
+function noStock(name,p){const t=NOTES.get(norm(name));if(!t)return `${name} isn't a stock in the game, so it can't count`;
+  const y=/ (?:until|private in) (\d{4})/.exec(t);return y&&p.end.slice(0,4)<=y[1]?`${t}. Only stocks that still trade today count`:t}
 let POOLNS=null;const poolNS=()=>POOLNS||(POOLNS=(()=>{const m=new Map();RAW.forEach(p=>(p.no_stock||[]).forEach(b=>{const k=norm(b);if(k&&!m.has(k))m.set(k,b)}));return m})());
 // Matching is scoped to the current round: its companies (KEYS[S.i], tickers TICK[S.i]) and no-stock brands (NOSTOCK[S.i]).
 // Returns {i} for a company (i >= items.length means no prices this period), {i, ask:1} for a near miss to confirm
@@ -417,7 +425,7 @@ function near(q,K,N){
 // Relisted tickers (it[4]) have price history that starts after the company was first public, so the first day says nothing.
 function goneMsg(it,p){const f=it[4]?'':it[3];
   if(f&&f>p.end)return `${it[1]} wasn't public yet in ${p.yin}, so it can't count this round`;
-  if(f&&f>=p.start)return `${it[1]} only went public partway through ${p.yin}, so it can't count this round`;
+  if(f&&f>=p.start)return `${it[1]} wasn't trading at the end of ${p.yin}, so it can't count this round`;
   return `We don't have prices for ${it[1]} over ${p.yin}, so it can't count this round`}
 
 // Size the big type to the part of the screen you can see, so the on-screen
@@ -502,7 +510,7 @@ function submit(){
   // Letter rounds: what you type has to start with the letter, so a ticker like PEP can't score in "Starts with C".
   if(P.letter&&!norm(raw).startsWith(P.letter.toLowerCase()))return gev('letter',raw),bad(`This round it has to start with ${P.letter}`);
   if(!r)return gev('miss',raw),bad(`“${raw.trim().slice(0,30)}” isn't on our list for this round`);
-  if(r.ns!==undefined||r.nb)return gev('nostock',raw),info(`${r.nb||P.no_stock[r.ns]} isn't a stock in the game, so it can't count`);
+  if(r.ns!==undefined||r.nb){const t=noStock(r.nb||P.no_stock[r.ns],P),l=S.no[S.i]=S.no[S.i]||[];if(!l.includes(t)){l.push(t);here('play')}return gev('nostock',raw),info(t)}
   const i=r.i;if(i>=P.items.length)return gev('gone',raw),info(goneMsg(P.gone[i-P.items.length],P));
   const it=P.items[i];
   if(S.picks[S.i].includes(i))return gev('dup',raw,it[0]),bad(`You already have ${it[1]}`);
@@ -531,7 +539,7 @@ function broke(){
 }
 // back: a refresh reopening this screen (the round event was already sent).
 function roundEnd(back){ASK=null;
-  const p=PROMPTS[S.i],mine=S.picks[S.i],g=roundTot(S.i);
+  const p=PROMPTS[S.i],mine=S.picks[S.i],g=roundTot(S.i),no=S.no[S.i]||[];
   const last=S.i===PROMPTS.length-1;
   if(!back)ev('round',{r:S.i+1,cat:p.id,n:mine.length,g:Math.round(g)});
   const board=p.items.map((it,i)=>[it,i,pnl(it)]).sort((a,b)=>b[2]-a[2]);
@@ -541,7 +549,7 @@ function roundEnd(back){ASK=null;
    <button class="p nxd" id="nx">${last?'See your result':'Next round →'}</button></div>
    <div><h3>Every answer, best to worst</h3>
    <p class="note">A bar on the left marks your picks. <span class="lev l3">3×</span> marks the deep cuts.</p>
-   <div class="board" tabindex="0" role="region" aria-label="Every answer">${board.map(([it,i,v])=>row(it,v,mine.includes(i))).join('')}</div></div></div>`;
+   <div class="board" tabindex="0" role="region" aria-label="Every answer">${board.map(([it,i,v])=>row(it,v,mine.includes(i))).join('')}</div>${no.length?`<h3 class="noh">Why these didn't count</h3><ul class="nos">${no.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}</div></div>`;
   $('nx').onclick=()=>{if(last){S.phase='end';end()}else{S.i++;play()}};$('nx').focus();here('round');
 }
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}

@@ -265,6 +265,22 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
   const nb=await p.evaluate(()=>{const k=RAW.findIndex(c=>c.id==='sin-stocks');return [devMatch(k,'cold stone'),devMatch(k,'apple')]});
   ok('no-stock brand from another round gets the no-stock message',JSON.stringify(nb)==='[{"ns":"Cold Stone"},null]',JSON.stringify(nb));
   await c.close()}
+ // No-stock brands say why, in their own round and any other, and the end-of-round screen lists them once each.
+ {const c=await b.newContext({viewport:{width:375,height:800}});const p=await c.newPage();await p.goto(URL.replace(/[^/]*$/,'')+'dev.html');
+  const r=await p.evaluate(()=>{const all=[...new Set(RAW.flatMap(c=>c.no_stock||[]))],cat=b=>RAW.findIndex(c=>!c.letter&&(c.no_stock||[]).includes(b)),P=DATA.periods[0].id;
+   const bare=all.filter(b=>/isn't a stock in the game, so/.test(devPlay(cat(b),P,b).msg)),far=RAW.findIndex(c=>c.id==='sin-stocks');
+   return {n:all.length,bare,own:devPlay(cat('Chick-fil-A'),P,'chick fil a').msg,other:devPlay(far,P,'skechers').msg,
+    old:devPlay(cat('Skechers'),'2022','skechers').msg,dallas:devPlay(cat('Dallas Cowboys'),P,'dallas cowboys').msg}});
+  ok(`no-stock brands: every one says why (${r.n})`,r.n>900&&!r.bare.length,r.bare.slice(0,8).join(', '));
+  ok('no-stock brands: the reason shows in its own round and in others',/^Chick-fil-A is private/.test(r.own)&&/^Skechers was a stock until 2025, when/.test(r.other)&&/^The Dallas Cowboys are private/.test(r.dallas),JSON.stringify(r));
+  ok("no-stock brands: a year when it was still a stock says why it doesn't count",/until 2025.*Only stocks that still trade today count$/.test(r.old)&&!/still trade/.test(r.other),r.old);
+  const e=await p.evaluate(()=>{document.getElementById('dev').remove();const far=RAW.findIndex(c=>c.id==='sin-stocks');devPlay(far,DATA.periods[0].id,'skechers');
+   const say=q=>{document.getElementById('q').value=q;document.getElementById('f').requestSubmit()};say('Skechers');say('Dallas Cowboys');say('zzzzzz');devEnd();
+   return {li:[...document.querySelectorAll('.nos li')].map(x=>x.textContent),wide:document.documentElement.scrollWidth}});
+  ok('no-stock brands: the end-of-round screen lists each once',e.li.length===2&&/^Skechers/.test(e.li[0])&&/Cowboys/.test(e.li[1])&&e.wide<=375,JSON.stringify(e));
+  await p.screenshot({path:SHOTS+'/nostock-round.png',fullPage:true});
+  await p.evaluate(()=>{devPlay(RAW.findIndex(c=>c.id==='style'),'2022','skechers')});await p.screenshot({path:SHOTS+'/nostock-play.png'});
+  await c.close()}
  // Letter rounds ("Starts with C"), played on the first day from today whose set has one, via dev.html?day=.
  {const c=await b.newContext({viewport:{width:1280,height:900}});const p=await c.newPage();await p.clock.install();await p.goto(URL);
   const found=await dev.evaluate(`(()=>{const ms=new Date().setHours(12);for(let i=0;i<60;i++){const d=new Date(ms+i*864e5),s=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -364,8 +380,9 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
  // The public page carries no answers, and its name hashes match the full key.
  {const c=await b.newContext();const p=await c.newPage();await p.goto(URL);
   const pub=await p.evaluate(()=>({keys:Object.keys(DATA).sort().join(),pool:DATA.pool,gen:DATA.gen}));
-  ok('public page: no answer key, schedule or price paths inlined',pub.keys==='gen,periods,pool',pub.keys);
-  const html=await (await fetch(URL)).text().catch(()=>'');
+  ok('public page: no answer key, schedule or price paths inlined',pub.keys==='gen,notes,periods,pool',pub.keys);
+  // DATA.notes (why a no-stock brand has no stock) names some owners that are stocks, whatever the day's rounds are.
+  const html=(await (await fetch(URL)).text().catch(()=>'')).replace(/"notes":\{[^}]*\}/,'');
   const names=await dev.evaluate(()=>RAW.flatMap(c=>c.items.map(i=>i[1])).filter(n=>n.length>=8&&!/apple|^the /i.test(n)).slice(0,400));
   const seen=names.filter(n=>html.includes(n));
   ok(`public page: no company names in the HTML (${names.length} checked)`,html.length>0&&!seen.length,seen.slice(0,5).join(', '));
