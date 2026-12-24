@@ -96,6 +96,12 @@ Tokens:
   shows the faint halo at once. A 3x loss gets nothing extra. Chosen by
   Akash from the mockup on 2026-12-20, knowing glow is on the AI-tells list.
 
+- **Your stats:** opened by a small underlined link under the bank total, on
+  the start and result screens only (Akash's choice, 2026-12-24: quieter than a
+  button). The sheet is one flat band per record in the round colours: best
+  Daily, best Vault run, streak, best answer, worst answer. In dark mode the
+  bands are ink with a 3 px rule and text in the band's colour.
+
 ## Constraints
 
 - The page is one self-contained HTML file with no third-party requests

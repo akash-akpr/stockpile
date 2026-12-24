@@ -168,7 +168,9 @@ input.bad{animation:shake .25s var(--out)}
 .btns{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:30px}
 /* your stats: the same sheet, opened from the start and result screens. One flat colour band per record, in the
    round colours; the bands share out the height, so they always fill the sheet. */
-#stats,#stats2{width:100%;margin-top:12px}.btns #stats2{grid-column:1/-1;margin-top:0}
+/* the link sits under the bank total, on the start and result screens only: not while a round is on */
+#stats{display:none;margin:0 0 0 auto}
+main:has(.intro,.end) #stats{display:block}
 .sheet.sts{display:flex;flex-direction:column;padding:0}
 .sts .back{align-self:start;margin:max(12px,env(safe-area-inset-top,0px)) 0 0 max(18px,env(safe-area-inset-left,0px))}
 #st{flex:1;display:flex;flex-direction:column;container-type:inline-size}
@@ -253,7 +255,7 @@ input{font-size:clamp(28px,calc(3.2vw - 4px),40px);min-height:96px;padding:0 24p
 <body>
 <main>
 <header class="top"><div><h1>Stockpile</h1><button class="snd" id="snd" aria-pressed="true">Sound on</button></div>
-<div class="bank"><span class="k">Your money</span><b id="bank">$10,000</b></div></header>
+<div class="bank"><span class="k">Your money</span><b id="bank">$10,000</b><button class="snd" id="stats">Your stats</button></div></header>
 <div id="stage"></div>
 </main>
 <div id="toast" role="status"></div>
@@ -488,9 +490,7 @@ function intro(){
   <p class="k day">5 random categories · new every run</p>`
   :`<p class="k day">${dayLine()}</p>`}
   <button class="p" id="go">${!V&&doneToday()?'View results':'Start with $10,000'}</button>
-  <p class="note" id="lerr" role="alert" hidden>Couldn't load ${V?'the Vault':"today's set"}. Check your connection and try again.</p>
-  ${FULL?'':'<button id="stats">Your stats</button>'}</div></div></div>`;
-  if($('stats'))$('stats').onclick=e=>stats(e.currentTarget);
+  <p class="note" id="lerr" role="alert" hidden>Couldn't load ${V?'the Vault':"today's set"}. Check your connection and try again.</p></div></div></div>`;
   const pick=(id,set)=>$(id)&&$(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{TURN++;set(b.dataset.k);intro();$(id).querySelector(`button[data-k="${b.dataset.k}"]`).focus()});
   pick('modes',k=>{MODE=k});pick('pers',k=>{VPER=k});
   // Today's Daily already finished: the button reopens that result instead of starting over.
@@ -686,6 +686,7 @@ function statsHTML({runs,best,worst}){
     bd&&(str.now?`<p class="k">Daily streak · longest ${str.max}</p>${num(days(str.now))}`:`<p class="k">Longest Daily streak</p>${num(days(str.max))}`),
     best[0]&&ans('Best answer',best[0]),worst[0]&&ans('Worst answer',worst[0])].filter(Boolean);
   return bands.map((h,k)=>`<div class="band" style="--c:${[HOME,...COL][k]}">${h}${k<bands.length-1?'':`<p class="note">Saved for this browser since December 21, 2026. Clearing its data or switching device starts you over.${part?' Answers leave out '+(part===1?'1 early game that is':part+' early games that are')+' missing some picks.':''}</p>`}</div>`).join('')}
+if(FULL)$('stats').remove();else $('stats').onclick=e=>stats(e.currentTarget);
 async function stats(from){
   let u='';try{u=localStorage.getItem('hr_uid')||''}catch(e){}
   ev('stats');
@@ -751,7 +752,7 @@ function end(back){
    ${S.broke>=0?`<p class="note"><strong>${brokeTxt()}.</strong> The run ended there.</p>`:''}
    ${back&&MODE==='daily'?`<p class="note" id="back">You've played today's set. A new one starts at midnight.</p>`:''}
    <div id="cmp">${c.html}</div>
-   <div class="btns"><button class="p" id="share">Share</button><button id="again">${vaultNext?'Play the Vault':'Play again'}</button>${FULL?'':'<button id="stats2">Your stats</button>'}</div></div>
+   <div class="btns"><button class="p" id="share">Share</button><button id="again">${vaultNext?'Play the Vault':'Play again'}</button></div></div>
    <div class="main"><h3>Your money by round</h3>
    ${curve()}
    <h3>Round by round</h3><p class="note">Tap a pick to see every answer for that round.</p>
@@ -760,7 +761,6 @@ function end(back){
    <span class="st"><b>${S.broke>=0?'Share your run':'Share '+fmt(S.bank)}</b><small>Friends see this card</small></span>
    <button id="share2">Share</button></aside>`;
   document.querySelectorAll('#stage [data-r]').forEach(e=>e.onclick=()=>sheet(+e.dataset.r,+e.dataset.i,e));
-  if($('stats2'))$('stats2').onclick=e=>stats(e.currentTarget);
   $('share').onclick=share;$('share2').onclick=share;
   $('again').onclick=()=>{TURN++;ev('again');if(vaultNext)MODE='vault';closeSheet(true);clearTimeout(tickT);cancelAnimationFrame(raf);S=fresh();shown=START;$('bank').textContent=fmt(START);intro()};
   const to=new Promise(r=>setTimeout(()=>r(null),10000));

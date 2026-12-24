@@ -499,10 +499,10 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
   // Your stats: the sheet on the result and start screens, from a made-up history.
   const ago=n=>p.evaluate(n=>{const d=new Date();d.setDate(d.getDate()-n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')},n);
   const D=[];for(let n=0;n<9;n++)D.push(await ago(n));const text=()=>p.textContent('#st');
-  await p.click('#stats2');await p.waitForFunction(()=>/No finished games yet/.test(document.getElementById('st').textContent));
+  await p.click('#stats');await p.waitForFunction(()=>/No finished games yet/.test(document.getElementById('st').textContent));
   ok('stats: asks with this browser\'s player ID, in the body',asked.length===1&&JSON.parse(asked[0]).u===day.player&&/^[0-9a-f]{16}$/.test(day.player),asked.join());
-  await p.keyboard.press('Escape');ok('stats: Escape closes it and focus returns to the button',await p.locator('#sheet').count()===0&&await p.evaluate(()=>document.activeElement.id)==='stats2');
-  hist=null;await p.click('#stats2');await p.waitForSelector('#stry');ok('stats: a failed fetch says so',/Couldn't load your stats/.test(await text()));
+  await p.keyboard.press('Escape');ok('stats: Escape closes it and focus returns to the button',await p.locator('#sheet').count()===0&&await p.evaluate(()=>document.activeElement.id)==='stats');
+  hist=null;await p.click('#stats');await p.waitForSelector('#stry');ok('stats: a failed fetch says so',/Couldn't load your stats/.test(await text()));
   // Daily today and the 2 days before, a gap, then 4 in a row: streak 3 now, 4 longest. The best Daily went on day 5.
   const R=(mode,n,bank,x)=>({mode,day:D[n],per:mode==='d'?'12m':'2024',bank,broke:0,partial:0,...x});
   hist={runs:[R('v',0,8000),R('d',0,10916),R('v',0,18250),R('d',1,0,{broke:3}),R('d',2,12000),R('d',4,9000,{partial:1}),R('d',5,132410),R('d',6,7000),R('d',7,11000),R('v',8,17000),R('v',8,9999),R('v',8,9998)],
@@ -519,6 +519,8 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
    await p.evaluate(()=>document.getElementById('sheet').scrollTo(0,1e6));await p.screenshot({path:path.join(SHOTS,`stats_${w}_end.png`)});await p.evaluate(()=>document.getElementById('sheet').scrollTo(0,0))}
   await p.click('#shx');await p.screenshot({path:path.join(SHOTS,'stats_button_end.png'),fullPage:true});await p.click('#again');await p.click('#stats');await p.waitForSelector('.band b');await p.click('#shx');
   ok('stats: opens and closes on the start screen, which still works',await p.locator('#sheet').count()===0&&await p.locator('#go').isEnabled());
+  const seen=[];await p.click('#go');await p.waitForSelector('#q');seen.push(await p.isVisible('#stats'));await p.clock.fastForward(31000);await p.waitForSelector('#nx');seen.push(await p.isVisible('#stats'));
+  ok('stats: the link is hidden during rounds and recaps',seen.join()==='false,false',seen.join());await p.reload();await p.goto(site);
   await p.setViewportSize({width:375,height:812});await p.screenshot({path:path.join(SHOTS,'stats_button_start.png'),fullPage:true});
   await c.close()}
  // After a monthly refresh, today's frozen day file still covers the old window: the date line and the rounds
