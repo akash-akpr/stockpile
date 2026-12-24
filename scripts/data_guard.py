@@ -22,7 +22,8 @@ return doesn't stop everything:
     was cut, is taken out of the daily period in NEW.json. More than MAX_SKIP lost in all
     (these plus any with no prices), or over half of a category, is a FAIL.
     Such a stock, and any the build dropped for having no prices, stays in its categories
-    without a return, so the page still knows the name and says we don't have prices for it.
+    without a daily return, so the page still knows the name and says we don't have prices for
+    it. Its Vault returns are kept, copied from BASELINE if the new data lost them.
   - HOLD: a problem only in Vault periods holds back the Vault files (vault=hold in the
     --output file; publish_keys.py --hold-vault). The Vault keeps what's already up.
   - FAIL: anything else exits 1 and nothing is published.
@@ -98,15 +99,29 @@ def skip(data, tickers):
 
 
 def restore(base, new):
-    """Put back, without returns, the companies the build dropped for having no prices. Returns their tickers."""
+    """Give back, in place, what new lost to missing or cut price histories. Companies the build
+    dropped return to their categories, and Vault returns that are gone are copied from base:
+    those years are over, so main's numbers still hold. Returns the tickers changed."""
+    span = lambda d: {p["id"]: (p["start"], p["end"]) for p in d["periods"] if p.get("mode") == "vault"}
+    vault = [k for k, w in span(new).items() if span(base).get(k) == w]
     have = {it[0] for c in new["prompts"] for it in c["items"]}
     cats = {c.get("id"): c for c in new["prompts"]}
     back = set()
     for c in base["prompts"]:
+        mine = {it[0]: it for it in cats.get(c.get("id"), {"items": []})["items"]}
         for it in c["items"]:
-            if it[0] not in have and c.get("id") in cats:
-                cats[c["id"]]["items"].append([it[0], it[1], it[2], {}, it[4], "", *it[6:]])
-                back.add(it[0])
+            t = it[0]
+            if t not in have and c.get("id") in cats:
+                mine[t] = [t, it[1], it[2], {}, it[4], "", *it[6:]]
+                cats[c["id"]]["items"].append(mine[t])
+                back.add(t)
+            for k in vault if t in mine else []:
+                if k in it[3] and k not in mine[t][3]:
+                    mine[t][3][k] = it[3][k]
+                    path = base.get("paths", {}).get(t, {}).get(k)
+                    if path:
+                        new.setdefault("paths", {}).setdefault(t, {})[k] = path
+                    back.add(t)
     return back
 
 
@@ -181,6 +196,8 @@ def main():
         skip(new, set(bad))
     back = restore(base, new) if a.daily else set()
     fails, held, warns = check(base, new, schedule, a.today, a.daily)
+    if not a.daily:  # check() already reports the returns; add only the cut histories
+        bad = {t: w for t, w in bad.items() if w.startswith("price history")}
     if bad and not dropping:
         fails.append(f"{len(bad)} stocks with bad data, e.g. {'; '.join(f'{t}: {w}' for t, w in sorted(bad.items())[:5])}")
     if not a.daily:
