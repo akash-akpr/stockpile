@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Email the maintainer a weekly usage rundown, with an unsubscribe link.
 
-weekly.sh runs this every Monday. It sends through Cloudflare Email Sending, and only
+weekly.sh runs this every Sunday. It sends through Cloudflare Email Sending, and only
 to REPORT_TO. Setup: docs/development.md "Weekly email".
 
     make weekly-email                    # send now
@@ -257,7 +257,7 @@ def render(b, link):
     foot = ([f"Site traffic: {min(visitors)} to {max(visitors)} different IP addresses a day, including bots."] if visitors else []) \
         + ["For charts and each player's games, run make dashboard on your Mac."]
     h.append(f'<p style="{small};margin:32px 0 0;padding:14px 0 0;border-top:1px solid {LINE}">{"<br>".join(map(e, foot))}</p>'
-             f'<p style="{small};margin:10px 0 20px">You get this every Monday. <a href="{e(link)}" style="color:{INK}">Unsubscribe</a></p></div></div>')
+             f'<p style="{small};margin:10px 0 20px">You get this every Sunday. <a href="{e(link)}" style="color:{INK}">Unsubscribe</a></p></div></div>')
 
     t = [f"YOUR WEEK ON STOCKPILE, {b['span']}", "", *(f"{l}: {v}" + (f" ({n})" if n else "") for l, v, n in b["tiles"])]
     t += [b["since"]] if b["since"] else []
@@ -267,7 +267,7 @@ def render(b, link):
         t += ["", f"HOW {b['guesses']:,} {'GUESS' if b['guesses'] == 1 else 'GUESSES'} WENT", *(f"{l}: {pct(n, b['guesses'])}" for l, n, _ in b["mix"] if n)]
     t += ["", "ROUNDS THAT STUMPED PEOPLE", *(f"{c}: no answer in {z} of {n}" for c, z, n in b["hard"])] if b["hard"] else []
     t += ["", "MOST-TYPED MISSES", *(f"{q} (in {c}): {many(n, 'time')}" for q, c, n in b["miss"])] if b["miss"] else []
-    t += ["", *foot, "", f"You get this every Monday. Unsubscribe: {link}"]
+    t += ["", *foot, "", f"You get this every Sunday. Unsubscribe: {link}"]
     return "".join(h), "\n".join(t)
 
 

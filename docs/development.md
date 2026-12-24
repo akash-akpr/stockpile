@@ -166,7 +166,7 @@ PR names only what it adds, never the report. Options:
 
 `scripts/analytics/weekly.sh` runs `misses.py` and `dashboard.py --no-open`
 and posts a macOS notification. A LaunchAgent on the maintainer's Mac runs it
-from the main checkout every Monday at 9:07, logging to
+from the main checkout every Sunday at 9:07, logging to
 `reports/analytics/weekly.log`:
 
 ```sh
@@ -176,7 +176,7 @@ launchctl bootout gui/$(id -u)/app.stockpilegame.weekly                         
 ```
 
 The plist runs `/bin/sh <checkout>/scripts/analytics/weekly.sh` with
-`StartCalendarInterval` Weekday 1, Hour 9, Minute 7. It needs the credentials
+`StartCalendarInterval` Weekday 0, Hour 9, Minute 7. It needs the credentials
 in `~/.config/stockpile/cf.env`, which stay on that machine.
 
 It needs `CF_ACCOUNT_ID` and `CF_API_TOKEN` (Account Analytics: Read; Zone
@@ -187,7 +187,7 @@ publish it. Options: `make dashboard ARGS="--days 30 --no-open"`.
 
 ### Weekly email
 
-The same Monday job then runs `scripts/analytics/weekly_email.py`, which emails
+The same Sunday job then runs `scripts/analytics/weekly_email.py`, which emails
 the maintainer the last 7 full days against the 7 before: players, games,
 finishes, shares, hardest rounds and top misses. It has typed guesses but no
 player IDs; unlike the dashboard, those guesses leave the Mac for your inbox.
