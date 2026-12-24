@@ -26,7 +26,8 @@ Updated 2026-12-24.
 First step of "Your stats page", worth doing well ahead of it.
 
 - **Decided (user, 2026-12-24):** a player's history lives on Cloudflare and
-  the page fetches it. Runs are not saved in the browser.
+  the page fetches it. Runs are not saved in the browser. We add a database
+  for this.
 - **Why:** the stats page needs a complete, lasting record of each player's
   runs.
 - **Evidence** (checked 2026-12-24): the usage events already hold most of it.
@@ -160,10 +161,11 @@ runs and their best answers.
   that builds it. "Beat X%" on the public site is against simulated players,
   so the first version leaves it out. Past returns only, nothing that reads as
   advice.
-- **Limits:** the history is on Cloudflare, but the player ID that unlocks it
-  is still kept in the browser (`hr_uid`). Clearing the browser or changing
-  device starts a new, empty history until there is a way to carry the ID
-  over (see the open decision).
+- **Decided (user, 2026-12-24):** stats are per browser for now, with no
+  login. The history is on Cloudflare, looked up by the random player ID the
+  browser already keeps (`hr_uid`). Clearing the browser or changing device
+  starts a new, empty history, and the screen says so. Accounts are the
+  follow-up ("Accounts, so stats follow the player").
 - **Effort:** medium, on top of the saved runs. **Who:** builder (endpoint,
   page), designer (layout and copy), tester, reviewer.
 - **Measure:** tester checks every figure against a set of played runs,
@@ -173,13 +175,30 @@ runs and their best answers.
   more over 7 days.
 - **Depends on:** "Save every finished run on Cloudflare". Easier after the
   module split.
-- **Open decisions (user):**
-  1. How does a player keep their history on a new device? Recommendation:
-     nothing in the first version, then a private "move my stats" link or
-     code. Accounts only if real rankings are built.
-  2. Shareable stats? Recommendation: not in the first version. Share links
-     carry only numbers and period ids, so a card naming companies would need
-     a rule change.
+- **Open decision (user):** shareable stats? Recommendation: not in the first
+  version. Share links carry only numbers and period ids, so a card naming
+  companies would need a rule change.
+
+### Accounts, so stats follow the player
+
+Follow-up to "Your stats page" (user, 2026-12-24). Not needed for its first
+version.
+
+- **Why:** without a login, a player's history is lost to them when they clear
+  the browser or change device.
+- **Evidence:** the player ID lives only in one browser's localStorage.
+- **Scope:** optional sign-in; the game stays playable without it. Signing in
+  attaches this browser's player ID, and the runs already saved under it, to
+  the account. Players can sign out and delete their account and its runs.
+- **Needs first:** a choice of sign-in method (email link, or Google / Apple),
+  a privacy notice, since we would hold personal details for the first time,
+  and a change to CLAUDE.md's no-account, no-cookie rules.
+- **Effort:** large. **Who:** builder, designer, tester, reviewer (security
+  and privacy).
+- **Measure:** a player signs in on a second device and sees the same runs;
+  one player can't read another's; deleting an account removes its runs.
+- **Depends on:** "Save every finished run on Cloudflare" and "Your stats
+  page". Worth starting once the `stats` event shows players open the page.
 
 ### Show the sharer's score to the friend who opens the link
 
