@@ -131,7 +131,9 @@ input.bad{animation:shake .25s var(--out)}
 .cx span{position:absolute;top:0;transform:translateX(-50%);text-align:center;white-space:nowrap}
 .cx b{font-weight:700}.cx .sv{display:none}
 .axis{display:flex;justify-content:space-between;font-size:13px;font-weight:700;margin:6px 0 12px}
-.axis span:nth-child(2){text-align:center}
+.dist .med{position:absolute;top:0;bottom:-6px;border-left:2px dashed var(--fg);transform:translateX(-50%)}
+.medl{font-size:13px;font-weight:700;margin:8px 0 0}
+.medl span{position:relative;display:inline-block;transform:translateX(-50%);white-space:nowrap}
 /* round by round: each pick is a button that opens that round's every answer */
 .lg{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;gap:0 12px;align-items:start;padding:12px 0;box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--fg) 22%,transparent)}
 .lg .rn{font:800 26px/1 var(--cond)}
@@ -589,11 +591,12 @@ function cmp(pool,real){
   const so=pool.slice().sort((a,b)=>a-b),lo=Math.min(so[0],S.bank),hi=Math.max(so[so.length-1],S.bank)+1,N=30,bins=Array(N).fill(0);
   so.forEach(v=>bins[Math.min(N-1,Math.floor((v-lo)/(hi-lo)*N))]++);
   const mb=Math.min(N-1,Math.max(0,Math.floor((S.bank-lo)/(hi-lo)*N))),mx=Math.max(...bins);
-  const med=so[Math.floor(so.length/2)],you=`You · ${fmt(S.bank)}`;
+  const med=so[Math.floor(so.length/2)],you=`You · ${fmt(S.bank)}`,mp=((med-lo)/(hi-lo)*100).toFixed(1)+'%';
   const who=real?pool.length.toLocaleString('en-US')+(pool.length===1?' player':' players'):SIM_N.toLocaleString('en-US')+' simulated players';
   return {beat,real,n:pool.length,lead:`Beat ${beat}% of ${who}${MODE==='vault'?' on this set':' today'}`,html:`<h3>Where you landed</h3>
-   <div class="dist" aria-hidden="true">${bins.map((v,k)=>`<i class="${k===mb?'me':''}" style="height:${Math.max(3,v/mx*100)}%"></i>`).join('')}<span class="you" style="left:clamp(64px,${((mb+.5)/N*100).toFixed(1)}%,calc(100% - 64px));bottom:${Math.max(3,bins[mb]/mx*100).toFixed(1)}%">${you}</span></div>
-   <div class="axis" aria-hidden="true"><span>${fmt(lo)}</span><span>Median ${fmt(med)}</span><span>${fmt(hi-1)}</span></div>
+   <div class="dist" aria-hidden="true">${bins.map((v,k)=>`<i class="${k===mb?'me':''}" style="height:${Math.max(3,v/mx*100)}%"></i>`).join('')}<span class="med" style="left:${mp}"></span><span class="you" style="left:clamp(64px,${((mb+.5)/N*100).toFixed(1)}%,calc(100% - 64px));bottom:${Math.max(3,bins[mb]/mx*100).toFixed(1)}%">${you}</span></div>
+   <div class="medl" aria-hidden="true"><span style="left:clamp(56px,${mp},calc(100% - 56px))">Median ${fmt(med)}</span></div>
+   <div class="axis" aria-hidden="true"><span>${fmt(lo)}</span><span>${fmt(hi-1)}</span></div>
    <p class="note">${real?`Best scores from every player for ${esc(DAY)}, ${esc(PROMPTS[0].y)}.`:`Compared with ${SIM_N.toLocaleString('en-US')} simulated players who name 1 to 4 mostly famous companies per round.${DB&&MODE!=='vault'?` Real players replace them once ${REAL_MIN} people have played today's set for this period at these stakes.`:''}`}</p>`}}
 const kfmt=x=>x<1e4?fmt(x):'$'+(x/1e3).toFixed(x<1e5?1:0).replace(/\.0$/,'')+'K';
 // Money over the whole run: one dot per guess, placed at the second it was made
