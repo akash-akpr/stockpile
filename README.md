@@ -1,7 +1,7 @@
 <h1 align="center">STOCKPILE</h1>
 
 <p align="center">
-  <b>5 rounds. 30 seconds each. Name stocks fast, get paid in real returns.</b>
+  <b>5 rounds. 30 seconds each. Name stocks fast, get paid in returns.</b>
 </p>
 
 <p align="center">
