@@ -38,8 +38,6 @@ p{margin:0}
 .rules li{display:grid;grid-template-columns:1.1em minmax(0,1fr);gap:14px;align-items:start}
 .rules b{font:800 52px/.8 var(--cond)}
 .short li{align-items:center}.short span{font-weight:700;font-size:20px;line-height:1.2}
-.full{display:block;margin:8px auto 0;text-transform:none;letter-spacing:0;font-size:15px;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
-.full:disabled{opacity:.5}
 .per{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
 .per button{flex:1 1 0;min-width:max-content;white-space:nowrap;font-variant-numeric:tabular-nums;min-height:48px;padding:0 4px;font-size:15px;box-shadow:inset 0 0 0 3px var(--fg)}
 .per button.on{background:var(--fg);color:var(--bg)}
@@ -174,6 +172,19 @@ input.bad{animation:shake .25s var(--out)}
 /* the link sits under the bank total, on the start and result screens only: not while a round is on */
 #stats{display:none;margin:0 0 0 auto}
 main:has(.intro,.end) #stats{display:block}
+/* how to play: an "i" beside the name, on the same screens as the stats link, and the sheet it opens */
+.nm{display:flex;align-items:center}
+#how{display:none;width:44px;height:44px;min-height:0;margin:-12px 0;padding:0;box-shadow:none}
+main:has(.intro,.end) #how{display:grid;place-items:center}
+#how svg{width:24px;height:24px;display:block}
+#how:focus-visible{outline-offset:-4px}
+#how:disabled{opacity:.5}
+.how .k{margin-top:20px}
+.how .cat{font:800 clamp(34px,10vw,44px)/.95 var(--cond);text-transform:uppercase;margin-top:4px}
+.how .typed{background:var(--fg);color:var(--bg);font-weight:700;font-size:22px;padding:16px;margin:8px 0}
+.how .row{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.how h4{font:800 26px/1 var(--cond);text-transform:uppercase;margin:24px 0 10px}
+.how ul{margin:0;padding-left:18px;font-size:16px}.how li{margin:5px 0}
 .sheet.sts{display:flex;flex-direction:column;padding:0}
 .sts .back{align-self:start;margin:max(12px,env(safe-area-inset-top,0px)) 0 0 max(18px,env(safe-area-inset-left,0px))}
 #st{flex:1;display:flex;flex-direction:column;container-type:inline-size}
@@ -256,7 +267,7 @@ input{font-size:clamp(28px,calc(3.2vw - 4px),40px);min-height:96px;padding:0 24p
 </head>
 <body>
 <main>
-<header class="top"><div><h1>Stockpile</h1><button class="snd" id="snd" aria-pressed="true">Sound on</button></div>
+<header class="top"><div><div class="nm"><h1>Stockpile</h1><button id="how" aria-label="How to play"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="var(--fg)"/><path d="M10.2 5h3.6v3.2h-3.6zM10.2 10h3.6v9h-3.6z" fill="var(--bg)"/></svg></button></div><button class="snd" id="snd" aria-pressed="true">Sound on</button></div>
 <div class="bank"><span class="k">Your money</span><b id="bank">$10,000</b><button class="snd" id="stats">Your stats</button></div></header>
 <div id="stage"></div>
 </main>
@@ -491,19 +502,19 @@ function intro(){
   <p class="k day">5 random categories · new every run</p>`
   :`<p class="k day">${dayLine()}</p>`}
   <button class="p" id="go">${!V&&doneToday()?'View results':'Start with $10,000'}</button>
-  <button class="back full" id="rl">Full rules</button>
   <p class="note" id="lerr" role="alert" hidden>Couldn't load ${V?'the Vault':"today's set"}. Check your connection and try again.</p></div></div></div>`;
   const pick=(id,set)=>$(id)&&$(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{TURN++;set(b.dataset.k);intro();$(id).querySelector(`button[data-k="${b.dataset.k}"]`).focus()});
-  pick('modes',k=>{MODE=k});pick('pers',k=>{VPER=k});$('rl').onclick=e=>rulesSheet(e.currentTarget);
+  pick('modes',k=>{MODE=k});pick('pers',k=>{VPER=k});
   // Today's Daily already finished: the button reopens that result instead of starting over.
   // Rounds come from the Worker on the public site: the button waits, and says so if they can't be loaded.
-  // While the rounds load, the mode, period and Full rules buttons are locked, and a result that lands after the player
+  // While the rounds load, the mode, period and How to play buttons are locked, and a result that lands after the player
   // somehow moved on (TURN changed) is dropped, so a run never starts in a mode the screen no longer shows.
   $('go').onclick=async()=>{const g=$('go'),t=g.textContent;if(g.disabled)return;const turn=++TURN;g.disabled=true;g.textContent='Loading…';$('lerr').hidden=true;
-    const lock=on=>document.querySelectorAll('#modes button,#pers button,#rl').forEach(b=>b.disabled=on);lock(true);
+    const lock=on=>document.querySelectorAll('#modes button,#pers button,#how').forEach(b=>b.disabled=on);lock(true);
     try{if(!V&&doneToday()&&await loadRun()){if(turn!==TURN)return;shown=S.bank;$('bank').textContent=fmt(S.bank);end(true);return}await load()}
     // Failed: the button itself says "Try again" (visible where the player tapped) and the note is scrolled into view.
     catch(e){if(turn!==TURN)return;console.warn(e&&e.message);lock(false);g.disabled=false;g.textContent='Try again';const n=$('lerr');n.hidden=false;g.focus();n.scrollIntoView({block:'nearest'});return}
+    finally{$('how').disabled=false}  // in the header, so it outlives this screen
     if(turn!==TURN)return;
     S=fresh();S.phase='play';GAME=LIVE?rid():'';ev('start',{d7:d7()});play()};}
 
@@ -670,13 +681,18 @@ function sheet(k,i,from){
    <div class="board">${all.map(([it,j,v])=>{const r=row(it,v,mine.includes(j));return j===i?r.replace('class="row','class="row foc'):r}).join('')}</div>`);
   const f=sh.querySelector('.row.foc');if(f)sh.scrollTop=f.offsetTop-sh.clientHeight/2;
 }
-// The full rules, for the mode picked on the start screen, which itself shows only three short lines.
-function rulesSheet(from){const V=MODE==='vault';
-  panel(from,`<div class="shh"><button class="back" id="shx">← Back</button><h3 id="shq">Full rules</h3></div>
-  <ol class="rules">
-   <li><b>1</b><span>Each round names a category, like <strong>Restaurant chains</strong>. ${V?'The Vault deals 5 random categories every run, with returns for the year you pick.':'Everyone gets the same 5 categories each day, with returns over the last 12 months.'}</span></li>
-   <li><b>2</b><span>Type as many companies as you can. Brands, company names and tickers all count: <strong>Chili's</strong>, <strong>Brinker</strong> or <strong>EAT</strong>. Each one puts <strong>$2,500</strong> of your money in that stock.</span></li>
-   <li><b>3</b><span>Lesser-known stocks get <strong>2× or 3×</strong> leverage. Big wins, bigger risks. You can lose at most $2,500 per name. Hit $0 and the run ends.</span></li></ol>`)}
+// How to play: one example round, then the small print. The example moves are round numbers, not real returns, so its
+// rows name no company; the amounts come from the scoring function itself.
+$('how').onclick=e=>{
+  const ex=(n,r,l)=>{const v=pnl([,,,r,l]);return `<div class="row"><span><strong>${n} <span class="nw">stock${l>1?`<span class="lev">${l}×</span>`:''}</span></strong><small>${r>0?'Rises':'Falls'} ${Math.abs(r)*100}%</small></span><em class="${v>=0?'w':'l'}">${sfmt(v)}</em></div>`};
+  panel(e.currentTarget,`<div class="shh"><button class="back" id="shx">← Back</button><h3 id="shq">How to play</h3></div>
+  <p class="k">1. You see a category</p><p class="cat">Restaurant chains</p>
+  <p class="k">2. You type companies, for ${SECS} seconds</p><p class="typed">Chili's</p>
+  <p>The brand (Chili's), the company (Brinker) or the ticker (EAT) all count.</p>
+  <p class="k">3. Each one gets ${fmt(STAKE)} of your money</p>
+  ${ex('Well-known',.2,1)}${ex('Lesser-known',.2,3)}${ex('Lesser-known',-.2,3)}
+  <h4>Good to know</h4><ul><li>${ROUNDS} rounds. Start with ${fmt(START)}.</li><li>Lesser-known stocks move 2× or 3×, up or down.</li><li>The most you can lose on one company is ${fmt(STAKE)}.</li><li>Hit $0 and the run ends.</li>
+  <li><strong>Daily:</strong> same ${ROUNDS} categories for everyone, returns over the last 12 months.</li><li><strong>Vault:</strong> random categories, from a past year (or 5 years) you pick.</li></ul>`).classList.add('how')};
 // Your stats: this player's finished runs, fetched from our own /api/runs (worker/src/runs.js) by the random
 // player ID this browser keeps, and shown in a sheet over the start or result screen. Not in dev.html or the
 // artifact, which fetch nothing. Names and numbers come from the database, so they are escaped like any other.
