@@ -93,15 +93,12 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
   ok('rotation: no category repeats within 7 days',!bad.length,bad.slice(0,5).join(', '));
   const seen=new Set(days.flatMap(x=>x[1]));ok(`rotation: every category plays in the scheduled days (${seen.size}/${poolN})`,seen.size===poolN)}
  ok('intro: Daily and Vault mode radios, Daily picked, no period picker',await page.locator('#modes button[role=radio]').count()===2&&await page.getAttribute('#modes button[data-k=daily]','aria-checked')==='true'&&await page.locator('#pers').count()===0);
- // The start screen's three short lines, and the full rules behind the link, worded for the mode picked.
- {const t=async()=>(await page.textContent('#sheet')).replace(/\s+/g,' ');
-  ok('intro: three short rules',await page.locator('.intro .rules li').count()===3&&(await page.textContent('.intro .rules')).length<150);
-  await page.click('#rl');const d=await t();await page.keyboard.press('Escape');
-  ok('full rules: Daily wording, loss limit and $0 rule',/same 5 categories each day/.test(d)&&/lose at most \$2,500 per name/.test(d)&&/Hit \$0/.test(d),d);
-  ok('full rules: Escape closes and focus returns to the link',await page.locator('#sheet').count()===0&&await page.evaluate(()=>document.activeElement.id)==='rl');
-  await page.click('#modes button[data-k=vault]');await page.click('#rl');const v=await t();await page.click('#shx');
-  ok('full rules: Vault wording',/5 random categories every run/.test(v)&&!/each day/.test(v),v);
-  await page.click('#modes button[data-k=daily]')}
+ // The start screen's three short lines, and the How to play sheet behind the "i" beside the name.
+ {ok('intro: three short rules',await page.locator('.intro .rules li').count()===3&&(await page.textContent('.intro .rules')).length<150);
+  await page.click('#how');const t=(await page.textContent('#sheet')).replace(/\s+/g,' '),am=await page.$$eval('#sheet .row em',e=>e.map(x=>x.textContent));
+  ok('how to play: example amounts',am.join()==='+$500,+$1,500,−$1,500',am.join());
+  ok('how to play: loss limit, $0 rule, both modes',/most you can lose on one company is \$2,500/.test(t)&&/Hit \$0/.test(t)&&/Daily:/.test(t)&&/Vault:/.test(t),t);
+  await page.keyboard.press('Escape');ok('how to play: Escape closes and focus returns to the button',await page.locator('#sheet').count()===0&&await page.evaluate(()=>document.activeElement.id)==='how')}
  // Vault draws: 5 distinct categories, at most one per group, each with 8+ answers in the period; seeds differ.
  {const v=await dev.evaluate(`(()=>{const vm=${vaultMirror};const out=[];for(const p of DATA.periods.filter(p=>p.mode==='vault'))for(let s=1;s<=60;s++)out.push([p.id,vm(p.id,s*2654435761>>>0)]);return out})()`);
   const grp=await dev.evaluate(()=>RAW.map(p=>p.group||'')),cnt=await dev.evaluate(()=>Object.fromEntries(DATA.periods.map(p=>[p.id,RAW.map(c=>c.items.filter(it=>it[3][p.id]).length)])));
@@ -323,7 +320,7 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
    ok(`${w}px ${tag}: no horizontal overflow`,o.sw<=o.iw&&o.bad.length===0,JSON.stringify(o))};
   await chk('intro');await p.screenshot({path:`${SHOTS}/intro_${w}.png`});
   await p.click('#modes button[data-k=vault]');await chk('vault intro');await p.screenshot({path:`${SHOTS}/intro_vault_${w}.png`});
-  await p.click('#rl');await p.waitForTimeout(400);ok(`full rules: nothing runs off the side at ${w}px`,await p.evaluate(()=>{const s=document.getElementById('sheet');return s.scrollWidth<=s.clientWidth}));await p.screenshot({path:`${SHOTS}/rules_${w}.png`});await p.click('#shx');
+  await p.click('#how');await p.waitForTimeout(400);ok(`how to play: nothing runs off the side at ${w}px`,await p.evaluate(()=>{const s=document.getElementById('sheet');return s.scrollWidth<=s.clientWidth}));await p.screenshot({path:`${SHOTS}/how_${w}.png`});await p.click('#shx');
   await p.click('#modes button[data-k=daily]');
   await p.click('#go');
   for(const n of await dev.evaluate(`RAW[(${daySet})().set[0]].items.slice(0,6).map(i=>i[1])`)){await p.fill('#q',n);await p.press('#q','Enter')}
@@ -530,6 +527,7 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
   await p.click('#shx');await p.screenshot({path:path.join(SHOTS,'stats_button_end.png'),fullPage:true});await p.click('#again');await p.click('#stats');await p.waitForSelector('.band b');await p.click('#shx');
   ok('stats: opens and closes on the start screen, which still works',await p.locator('#sheet').count()===0&&await p.locator('#go').isEnabled());
   const seen=[];await p.click('#go');await p.waitForSelector('#q');seen.push(await p.isVisible('#stats'));await p.clock.fastForward(31000);await p.waitForSelector('#nx');seen.push(await p.isVisible('#stats'));
+  ok('how to play: hidden in a recap, not left locked by the load',!await p.isVisible('#how')&&await p.locator('#how').isEnabled());
   ok('stats: the link is hidden during rounds and recaps',seen.join()==='false,false',seen.join());await p.reload();await p.goto(site);
   await p.setViewportSize({width:375,height:812});await p.screenshot({path:path.join(SHOTS,'stats_button_start.png'),fullPage:true});
   await c.close()}
