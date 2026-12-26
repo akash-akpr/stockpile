@@ -93,6 +93,15 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
   ok('rotation: no category repeats within 7 days',!bad.length,bad.slice(0,5).join(', '));
   const seen=new Set(days.flatMap(x=>x[1]));ok(`rotation: every category plays in the scheduled days (${seen.size}/${poolN})`,seen.size===poolN)}
  ok('intro: Daily and Vault mode radios, Daily picked, no period picker',await page.locator('#modes button[role=radio]').count()===2&&await page.getAttribute('#modes button[data-k=daily]','aria-checked')==='true'&&await page.locator('#pers').count()===0);
+ // The start screen's three short lines, and the full rules behind the link, worded for the mode picked.
+ {const t=async()=>(await page.textContent('#sheet')).replace(/\s+/g,' ');
+  ok('intro: three short rules',await page.locator('.intro .rules li').count()===3&&(await page.textContent('.intro .rules')).length<150);
+  await page.click('#rl');const d=await t();await page.keyboard.press('Escape');
+  ok('full rules: Daily wording, loss limit and $0 rule',/same 5 categories each day/.test(d)&&/lose at most \$2,500 per name/.test(d)&&/Hit \$0/.test(d),d);
+  ok('full rules: Escape closes and focus returns to the link',await page.locator('#sheet').count()===0&&await page.evaluate(()=>document.activeElement.id)==='rl');
+  await page.click('#modes button[data-k=vault]');await page.click('#rl');const v=await t();await page.click('#shx');
+  ok('full rules: Vault wording',/5 random categories every run/.test(v)&&!/each day/.test(v),v);
+  await page.click('#modes button[data-k=daily]')}
  // Vault draws: 5 distinct categories, at most one per group, each with 8+ answers in the period; seeds differ.
  {const v=await dev.evaluate(`(()=>{const vm=${vaultMirror};const out=[];for(const p of DATA.periods.filter(p=>p.mode==='vault'))for(let s=1;s<=60;s++)out.push([p.id,vm(p.id,s*2654435761>>>0)]);return out})()`);
   const grp=await dev.evaluate(()=>RAW.map(p=>p.group||'')),cnt=await dev.evaluate(()=>Object.fromEntries(DATA.periods.map(p=>[p.id,RAW.map(c=>c.items.filter(it=>it[3][p.id]).length)])));
@@ -314,6 +323,7 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
    ok(`${w}px ${tag}: no horizontal overflow`,o.sw<=o.iw&&o.bad.length===0,JSON.stringify(o))};
   await chk('intro');await p.screenshot({path:`${SHOTS}/intro_${w}.png`});
   await p.click('#modes button[data-k=vault]');await chk('vault intro');await p.screenshot({path:`${SHOTS}/intro_vault_${w}.png`});
+  await p.click('#rl');await p.waitForTimeout(400);ok(`full rules: nothing runs off the side at ${w}px`,await p.evaluate(()=>{const s=document.getElementById('sheet');return s.scrollWidth<=s.clientWidth}));await p.screenshot({path:`${SHOTS}/rules_${w}.png`});await p.click('#shx');
   await p.click('#modes button[data-k=daily]');
   await p.click('#go');
   for(const n of await dev.evaluate(`RAW[(${daySet})().set[0]].items.slice(0,6).map(i=>i[1])`)){await p.fill('#q',n);await p.press('#q','Enter')}
