@@ -82,6 +82,19 @@ def main():
         else:
             fails.append(f"{t}: {why}")
 
+    # A rule that names a company as an example gives that answer away, so it must be listed in "examples".
+    for c in cats:
+        rule, exs = c.get("rule", ""), c.get("examples", [])
+        for e in exs:
+            if e not in rule and e.lower() not in rule:
+                fails.append(f"{c['id']}: example '{e}' isn't in the rule")
+        if not exs and re.search(r"\b(like|such as|e\.g\.|for example)\b|counts for|[\u201c\"]", rule):
+            fails.append(f"{c['id']}: the rule seems to give an example, but the category has no \"examples\": {rule}")
+        said = f" {norm(rule)} "
+        for co in c["companies"]:
+            for n in (co["name"], *co.get("aliases", [])):
+                if n[:1].isupper() and n in rule and f" {norm(n)} " in said:
+                    fails.append(f"{c['id']}: the rule names {n} ({co['ticker']}), so add it to \"examples\"")
     ids = [c["id"] for c in cats]
     for i in {i for i in ids if ids.count(i) > 1}:
         fails.append(f"duplicate category id {i}")

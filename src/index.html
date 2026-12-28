@@ -342,6 +342,7 @@ function sfx(kind){if(!SND)return;const C=window.AudioContext||window.webkitAudi
 
 // A ticker counts as typed ("brk-b") or as norm() leaves it ("brk b", "nesnsw" for NESN.SW), since every guess is normalised.
 function keys(it){const k=new Set([norm(it[1]),...it[2].map(norm)]);if(it[0].length>1){k.add(it[0].toLowerCase());k.add(norm(it[0]))}return k}
+const exKeys=p=>(p.ex||[]).map(x=>[...new Set(x[2].map(norm))]);
 // Words that begin the names of 3+ different companies in the pool ("american", "first", "united"): a guess
 // that only starts with one of these ("american express") must not count for a company named or aliased by it alone.
 let GEN=null;const gen=()=>GEN||(GEN=!FULL?new Set(DATA.gen||[]):(()=>{const m=new Map();RAW.forEach(p=>p.items.forEach(it=>[it[1],...it[2]].forEach(n=>{const w=norm(n).split(' ');
@@ -396,13 +397,15 @@ async function load(){if(FULL){begin();return}
 function cut(set,k){return set.map(n=>{const p=RAW[n];return {id:p.id||String(n),q:p.q,icon:p.icon,rule:p.rule||'',letter:p.letter||'',group:p.group||'',
     items:p.items.filter(it=>it[3][k]).map(it=>[it[0],it[1],it[2],it[3][k][0],it[3][k][1],it[4],(DATA.paths&&DATA.paths[it[0]]||{})[k],...it[3][k].slice(2)]),
     gone:p.items.filter(it=>!it[3][k]).map(it=>[it[0],it[1],it[2],it[5]||'',it[6]||0]),
-    no_stock:p.no_stock||[]}})}
+    no_stock:p.no_stock||[],...(p.ex?{ex:p.ex}:{})}})}
 function setPeriod(k){setRounds(cut(SET,k),k)}
 // po: the period as the Worker served it. Its dates win over the page's own: a day file is frozen once
 // uploaded, so for a day or two after a monthly refresh it still covers the old 12-month window.
 function setRounds(rounds,k,po){PER=k;const pd={...DATA.periods.find(x=>x.id===k),...(po&&po.id===k?po:{})},lab=(PERIODS.find(x=>x[0]===k)||[k,pd.label||k])[1];
   PROMPTS=rounds.map(r=>({...r,y:lab,yin:pd.phrase||lab,start:pd.start,end:pd.end}));
-  KEYS=PROMPTS.map(p=>[...p.items,...p.gone].map(it=>[...keys(it)]));TICK=PROMPTS.map(p=>[...p.items,...p.gone].map(it=>it[0]));
+  // ex: the names the rule itself gives as examples ([label, ticker, names]). They come last in KEYS, after items and gone.
+  // A day file published before examples were left out has none.
+  KEYS=PROMPTS.map(p=>[...[...p.items,...p.gone].map(it=>[...keys(it)]),...exKeys(p)]);TICK=PROMPTS.map(p=>[...[...p.items,...p.gone].map(it=>it[0]),...(p.ex||[]).map(x=>x[1])]);
   NOSTOCK=PROMPTS.map(p=>p.no_stock.map(norm));CROWD=sim()}
 // Typos between two names: insertions, deletions, substitutions, and two neighbouring letters swapped ("ceasars"), each one edit.
 function lev(a,b){if(Math.abs(a.length-b.length)>2)return 9;let pp=null,p=Array.from({length:b.length+1},(_,j)=>j);
@@ -428,7 +431,7 @@ function noStock(name,p){const t=NOTES.get(norm(name));if(!t)return `${name} isn
   const y=/ (?:until|private in) (\d{4})/.exec(t);return y&&p.end.slice(0,4)<=y[1]?`${t}. Only stocks that still trade today count`:t}
 let POOLNS=null;const poolNS=()=>POOLNS||(POOLNS=(()=>{const m=new Map();RAW.forEach(p=>(p.no_stock||[]).forEach(b=>{const k=norm(b);if(k&&!m.has(k))m.set(k,b)}));return m})());
 // Matching is scoped to the current round: its companies (KEYS[S.i], tickers TICK[S.i]) and no-stock brands (NOSTOCK[S.i]).
-// Returns {i} for a company (i >= items.length means no prices this period), {i, ask:1} for a near miss to confirm
+// Returns {i} for a company (i >= items.length means no prices this period, then the rule's examples), {i, ask:1} for a near miss to confirm
 // ("Did you mean…?"), {ns} for a no-stock brand of this round, {nb} for one listed in another round (a brand that is
 // no company's name anywhere, so it can't be a stock in this round either), or null.
 // A guess that is exactly another company's or brand's name somewhere in the pool ("apple" is Apple, not Applebee's)
@@ -545,7 +548,9 @@ function submit(){
   if(P.letter&&!norm(raw).startsWith(P.letter.toLowerCase()))return gev('letter',raw),bad(`This round it has to start with ${P.letter}`);
   if(!r)return gev('miss',raw),bad(`“${raw.trim().slice(0,30)}” isn't on our list for this round`);
   if(r.ns!==undefined||r.nb){const t=noStock(r.nb||P.no_stock[r.ns],P),l=S.no[S.i]=S.no[S.i]||[];if(!l.includes(t)){l.push(t);here('play')}return gev('nostock',raw),info(t)}
-  const i=r.i;if(i>=P.items.length)return gev('gone',raw),info(goneMsg(P.gone[i-P.items.length],P));
+  // The prompt's own examples ("like CAKE or LUV") are given away, so they don't count, near misses included.
+  const i=r.i,x=(P.ex||[])[i-P.items.length-P.gone.length];if(x)return gev('example',raw),info(`${x[0]} is the example, so it can't count. Name another one`);
+  if(i>=P.items.length)return gev('gone',raw),info(goneMsg(P.gone[i-P.items.length],P));
   const it=P.items[i];
   if(S.picks[S.i].includes(i))return gev('dup',raw,it[0]),bad(`You already have ${it[1]}`);
   if(r.ask){gev('ask',raw,it[0]);sfx('info');ASK={i,r:S.i};m.className='msg info';
