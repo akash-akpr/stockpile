@@ -13,7 +13,8 @@ A round is what the page plays, already cut to one period:
   {"id", "q", "icon", "rule", "letter", "group",
    "items": [[ticker, name, aliases, return, leverage, stretch, path, since]],   counts in the period
    "gone":  [[ticker, name, aliases, first trading day, relisted]],       doesn't count in the period
-   "no_stock": [brand, ...]}
+   "no_stock": [brand, ...],
+   "ex": [[example, ticker, names], ...]}   only if the rule gives examples: they don't count (letters.py)
 since (only on a stock that started trading partway through the period) is the day its return
 is measured from; the page shows it.
 A day file is {"day", "period", "rounds"}; a Vault index is {"period", "cats"}. Vault is split
@@ -39,7 +40,7 @@ def round_for(p, k, paths):
             "items": [[it[0], it[1], it[2], it[3][k][0], it[3][k][1], it[4], paths.get(it[0], {}).get(k), *it[3][k][2:]]
                       for it in p["items"] if k in it[3]],
             "gone": [[it[0], it[1], it[2], it[5] or "", it[6] or 0] for it in p["items"] if k not in it[3]],
-            "no_stock": p.get("no_stock", [])}
+            "no_stock": p.get("no_stock", []), **({"ex": p["ex"]} if p.get("ex") else {})}
 
 
 def main():

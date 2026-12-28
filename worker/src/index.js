@@ -39,7 +39,7 @@ export function parse(body) {
     broke: num(e.broke, 0, 10),
     d7: num(e.d7, 0, 7),
     q: e.t === 'guess' ? text(e.q) : '',
-    res: str(e.res, /^(hit|ask|confirm|dup|miss|nostock|gone|letter)$/),
+    res: str(e.res, /^(hit|ask|confirm|dup|miss|nostock|gone|letter|example)$/),
     tk: str(e.tk, /^[A-Z0-9.\-]{1,12}$/),
     s: num(e.s, 0, 600),
   };

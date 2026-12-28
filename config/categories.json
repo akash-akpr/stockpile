@@ -1919,6 +1919,10 @@
   "title": "Brands that became words",
   "icon": "🗣️",
   "rule": "A brand people use as a plain word, like “google it” or “Venmo me”.",
+  "examples": [
+   "Google",
+   "Venmo"
+  ],
   "no_stock": [
    "Ziploc",
    "Velcro",
@@ -20978,6 +20982,9 @@
   "title": "One-letter tickers",
   "icon": "🔤",
   "rule": "A company whose stock ticker is a single letter, like F for Ford. Type the company, not the letter.",
+  "examples": [
+   "Ford"
+  ],
   "no_stock": [],
   "companies": [
    {
@@ -21098,6 +21105,10 @@
   "title": "Tickers that spell words",
   "icon": "🔡",
   "rule": "A stock whose ticker is a real word, like CAKE or LUV. Type the ticker or the company.",
+  "examples": [
+   "CAKE",
+   "LUV"
+  ],
   "no_stock": [],
   "companies": [
    {
@@ -22653,6 +22664,10 @@
   "title": "A color in the name",
   "icon": "🎨",
   "rule": "A company or brand with a color in its name, like Red Robin or BlackRock.",
+  "examples": [
+   "Red Robin",
+   "BlackRock"
+  ],
   "no_stock": [
    "Red Lobster",
    "Red Bull",
@@ -28067,6 +28082,9 @@
   "title": "Starts with C",
   "icon": "🔤",
   "rule": "Any company or brand whose name starts with C. A brand counts for the company that owns it: Cheetos counts for PepsiCo.",
+  "examples": [
+   "Cheetos"
+  ],
   "letter": "C",
   "no_stock": [],
   "companies": []
@@ -28076,6 +28094,9 @@
   "title": "Starts with A",
   "icon": "🔤",
   "rule": "Any company or brand whose name starts with A. A brand counts for the company that owns it: Aquafina counts for PepsiCo.",
+  "examples": [
+   "Aquafina"
+  ],
   "letter": "A",
   "no_stock": [],
   "companies": []
@@ -28085,6 +28106,9 @@
   "title": "Starts with S",
   "icon": "🔤",
   "rule": "Any company or brand whose name starts with S. A brand counts for the company that owns it: Sprite counts for Coca-Cola.",
+  "examples": [
+   "Sprite"
+  ],
   "letter": "S",
   "no_stock": [],
   "companies": []
@@ -28094,6 +28118,9 @@
   "title": "Starts with B",
   "icon": "🔤",
   "rule": "Any company or brand whose name starts with B. A brand counts for the company that owns it: Barbie counts for Mattel.",
+  "examples": [
+   "Barbie"
+  ],
   "letter": "B",
   "no_stock": [],
   "companies": []
@@ -28103,6 +28130,9 @@
   "title": "Starts with T",
   "icon": "🔤",
   "rule": "Any company or brand whose name starts with T. A brand counts for the company that owns it: Taco Bell counts for Yum.",
+  "examples": [
+   "Taco Bell"
+  ],
   "letter": "T",
   "no_stock": [],
   "companies": []
@@ -28112,6 +28142,9 @@
   "title": "Starts with M",
   "icon": "🔤",
   "rule": "Any company or brand whose name starts with M. A brand counts for the company that owns it: Marshalls counts for TJX.",
+  "examples": [
+   "Marshalls"
+  ],
   "letter": "M",
   "no_stock": [],
   "companies": []
@@ -28121,6 +28154,9 @@
   "title": "Starts with P",
   "icon": "🔤",
   "rule": "Any company or brand whose name starts with P. A brand counts for the company that owns it: Pixar counts for Disney.",
+  "examples": [
+   "Pixar"
+  ],
   "letter": "P",
   "no_stock": [],
   "companies": []

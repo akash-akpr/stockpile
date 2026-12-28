@@ -17,6 +17,12 @@ name it is, or is dropped when neither has it as its name.
 no_stock is every no_stock brand in the pool that starts with the letter and isn't
 an answer in the round.
 
+Examples: a category's "examples" are the names its rule gives away ("like CAKE or LUV").
+expand() takes them out of the answers and hands them on as "ex": [[example, ticker,
+[every name that means it]], ...], so the page can say why they don't count. In a normal
+category the whole company goes (LUV, Southwest); in a letter round only that brand does,
+so Cap'n Crunch still counts for PepsiCo when Cheetos is the example.
+
 The page checks that what the player types starts with the letter, so a ticker
 like PEP can't score in the C round.
 """
@@ -39,7 +45,8 @@ def base(name):
 
 
 def expand(cats):
-    """Return cats with each letter category's companies and no_stock filled in."""
+    """Return cats with each letter category's companies and no_stock filled in, and every category's
+    examples moved from its companies to "ex"."""
     pool = [c for c in cats if not c.get("letter")]
     names, aliases, flags = defaultdict(Counter), defaultdict(set), defaultdict(dict)
     for c in pool:
@@ -51,7 +58,21 @@ def expand(cats):
                 if co.get(k):
                     flags[t][k] = co[k]
     company = {t: parent(t, ns) for t, ns in names.items()}
-    return [fill(c, pool, names, aliases, flags, company) if c.get("letter") else c for c in cats]
+    return [fill(c, pool, names, aliases, flags, company) if c.get("letter") else without_examples(c) for c in cats]
+
+
+def without_examples(cat):
+    """A normal category with its examples' companies moved to "ex"."""
+    if not cat.get("examples"):
+        return cat
+    companies, ex = list(cat["companies"]), []
+    for e in cat["examples"]:
+        co = next((c for c in companies if norm(e) in {norm(x) for x in (c["ticker"], c["name"], *c.get("aliases", []))}), None)
+        if co is None:
+            raise ValueError(f"{cat['id']}: example {e!r} isn't a company in the category")
+        companies.remove(co)
+        ex.append([e, co["ticker"], [co["name"], *co.get("aliases", []), *([co["ticker"]] if len(co["ticker"]) > 1 else [])]])
+    return {**cat, "companies": companies, "ex": ex}
 
 
 # Where the scoring in parent() picks a brand, not the company that owns it.
@@ -134,6 +155,15 @@ def fill(cat, pool, names, aliases, flags, company):
     for t, ks in keys.items():
         for k in [k for k in ks if k in tick and k != t.lower()]:
             del ks[k]
+    # The rule's examples don't count: take out the brand and anything that starts with it ("taco bell chihuahua").
+    ex = []
+    for e in cat.get("examples", []):
+        k0 = norm(e)
+        t = next((t for t, ks in keys.items() if k0 in ks), None)
+        if t is None:
+            raise ValueError(f"{cat['id']}: example {e!r} isn't an answer in the round")
+        out = [k for k in keys[t] if k == k0 or k.startswith(k0 + " ")]
+        ex.append([e, t, [keys[t].pop(k) for k in out]])
     companies = []
     for t, ks in keys.items():
         if not ks:
@@ -150,7 +180,7 @@ def fill(cat, pool, names, aliases, flags, company):
         co = {"ticker": t, "name": name, "aliases": sorted(v for k, v in ks.items() if k != norm(name))}
         co.update(flags[t])
         companies.append(co)
-    taken = {k for ks in keys.values() for k in ks} | {t.lower() for t in keys}
+    taken = {k for ks in keys.values() for k in ks} | {norm(n) for x in ex for n in x[2]} | {t.lower() for t in keys}
     seen, no_stock = set(), []
     for c in pool:
         for b in c.get("no_stock", []):
@@ -158,4 +188,4 @@ def fill(cat, pool, names, aliases, flags, company):
             if k.startswith(L) and k not in taken and k not in seen:
                 seen.add(k)
                 no_stock.append(b)
-    return {**cat, "companies": companies, "no_stock": sorted(no_stock, key=str.lower)}
+    return {**cat, "companies": companies, "no_stock": sorted(no_stock, key=str.lower), **({"ex": ex} if ex else {})}

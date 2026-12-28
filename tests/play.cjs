@@ -145,7 +145,7 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
    if(tk)await pick(tk,tk.t.toLowerCase(),'ticker');
    if(items[2]&&items[2].a[0])await pick(items[2],items[2].a[0],'alias');
    else if(items[2])await pick(items[2],items[2].n.toLowerCase(),'name');
-   const ty=items.slice(3).find(i=>{const s=i.n.toLowerCase();return !picked.includes(i)&&strip(i.n).length>=9&&!POOL.has(s.slice(0,4)+s.slice(5))&&bank+pay(i)>0});
+   const ty=items.slice(3).find(i=>{const s=i.n.toLowerCase();return !picked.includes(i)&&strip(i.n).length>=9&&strip(s.slice(0,4)+s.slice(5))!==strip(s)&&!POOL.has(s.slice(0,4)+s.slice(5))&&bank+pay(i)>0});
    // A typo asks "Did you mean…?" and scores only on confirm: Enter on the empty box, or (every other round) a tap.
    if(ty){const s=ty.n.toLowerCase(),txt=s.slice(0,4)+s.slice(5),c0=await count(),m=await tryIn(txt),tap=r%2===1;
     ok(`${btn} R${r+1} 1-typo "${txt}" asks before scoring`,await count()===c0&&/^Did you mean .+\? Tap it or press Enter to count it\.$/.test(m),m);
@@ -286,6 +286,26 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
   ok('no-stock brands: the end-of-round screen lists each once',e.li.length===2&&/^Skechers/.test(e.li[0])&&/Cowboys/.test(e.li[1])&&e.wide<=375,JSON.stringify(e));
   await p.screenshot({path:SHOTS+'/nostock-round.png',fullPage:true});
   await p.evaluate(()=>{devPlay(RAW.findIndex(c=>c.id==='style'),'2022','skechers')});await p.screenshot({path:SHOTS+'/nostock-play.png'});
+  await c.close()}
+ // Examples a rule gives away ("like CAKE or LUV") never score, by any of their names, a typo or in any period, and aren't on the answer list.
+ {const c=await b.newContext({viewport:{width:375,height:800}});const p=await c.newPage();await p.goto(URL.replace(/[^/]*$/,'')+'dev.html');
+  const r=await p.evaluate(()=>{const bad=[],k=id=>RAW.findIndex(c=>c.id===id),P=DATA.periods[0].id;let n=0;
+   const say=(j,pid,q,want)=>{n++;const m=devPlay(j,pid,q);document.getElementById('f').requestSubmit();
+    if(document.querySelector('#chips .row')||!want.some(l=>m.msg===l+" is the example, so it can't count. Name another one"))bad.push(`${RAW[j].id}/${pid}: "${q}" -> ${m.msg||m.chip}`)};
+   RAW.forEach((c,j)=>(c.ex||[]).forEach(([l,t,names])=>{const ls=c.ex.map(x=>x[0]);
+    DATA.periods.forEach(d=>[l,...names].forEach(q=>say(j,d.id,q,[l])));
+    if(l.length>=6)say(j,P,l.slice(0,3)+l.slice(4),ls);
+    if(!c.letter&&c.items.some(i=>i[0]===t))bad.push(c.id+': '+t+' is still on the answer list')}));
+   const hit=(id,q)=>{const m=devPlay(k(id),P,q);return !!m.chip&&!m.msg};
+   return {n,bad,cats:RAW.filter(c=>c.ex).length,love:hit('word-tickers','LOVE'),capn:hit('letter-c',"cap'n crunch"),smart:hit('letter-s','smartwater'),luv:hit('travel','LUV')}});
+  ok(`examples: none scores in its own round (${r.n} guesses, ${r.cats} categories)`,r.cats>=11&&!r.bad.length,r.bad.slice(0,8).join('; '));
+  ok("examples: other answers still score (LOVE, Cap'n Crunch, Smartwater, and LUV in the travel round)",r.love&&r.capn&&r.smart&&r.luv,JSON.stringify(r));
+  await p.evaluate(()=>{document.getElementById('dev').remove();devPlay(RAW.findIndex(c=>c.id==='word-tickers'),DATA.periods[0].id,'luv')});
+  await p.screenshot({path:SHOTS+'/example-play.png'});
+  // Rounds published before examples were left out have no "ex": they still play.
+  const old=await p.evaluate(()=>{const k=RAW.findIndex(c=>c.id==='word-tickers'),x=RAW[k].ex;delete RAW[k].ex;
+   const m=devPlay(k,DATA.periods[0].id,'LOVE'),none=devPlay(k,DATA.periods[0].id,'zzzzzz');RAW[k].ex=x;return [!!m.chip&&!m.msg,/isn't on our list/.test(none.msg)]});
+  ok('examples: a round without the examples field still plays',old.every(Boolean),JSON.stringify(old));
   await c.close()}
  // Letter rounds ("Starts with C"), played on the first day from today whose set has one, via dev.html?day=.
  {const c=await b.newContext({viewport:{width:1280,height:900}});const p=await c.newPage();await p.clock.install();await p.goto(URL);
