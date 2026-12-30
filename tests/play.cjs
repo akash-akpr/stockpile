@@ -145,7 +145,8 @@ const vaultMirror=(k,seed)=>{const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.
    if(tk)await pick(tk,tk.t.toLowerCase(),'ticker');
    if(items[2]&&items[2].a[0])await pick(items[2],items[2].a[0],'alias');
    else if(items[2])await pick(items[2],items[2].n.toLowerCase(),'name');
-   const ty=items.slice(3).find(i=>{const s=i.n.toLowerCase();return !picked.includes(i)&&strip(i.n).length>=9&&!POOL.has(s.slice(0,4)+s.slice(5))&&bank+pay(i)>0});
+   // The dropped 5th character must be a letter or digit: the page ignores punctuation, so "rtx raytheon)" is an exact match, not a typo.
+   const ty=items.slice(3).find(i=>{const s=i.n.toLowerCase();return !picked.includes(i)&&/[a-z0-9]/.test(s[4])&&strip(i.n).length>=9&&!POOL.has(s.slice(0,4)+s.slice(5))&&bank+pay(i)>0});
    // A typo asks "Did you mean…?" and scores only on confirm: Enter on the empty box, or (every other round) a tap.
    if(ty){const s=ty.n.toLowerCase(),txt=s.slice(0,4)+s.slice(5),c0=await count(),m=await tryIn(txt),tap=r%2===1;
     ok(`${btn} R${r+1} 1-typo "${txt}" asks before scoring`,await count()===c0&&/^Did you mean .+\? Tap it or press Enter to count it\.$/.test(m),m);
