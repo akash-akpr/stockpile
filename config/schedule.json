@@ -797,6 +797,62 @@
    "apps",
    "beauty",
    "clean-energy"
+  ],
+  "2027-03-25": [
+   "furniture",
+   "eyes-teeth",
+   "canada",
+   "mall",
+   "vegas"
+  ],
+  "2027-03-26": [
+   "space",
+   "streaming",
+   "home-services",
+   "hardware-store",
+   "breakfast"
+  ],
+  "2027-03-27": [
+   "stores",
+   "crypto",
+   "home-buying",
+   "snacks",
+   "car-brands"
+  ],
+  "2027-03-28": [
+   "coffee-tea",
+   "car-care",
+   "color-name",
+   "letter-c",
+   "sin-stocks"
+  ],
+  "2027-03-29": [
+   "work-software",
+   "ai",
+   "lab-inventions",
+   "social",
+   "farm"
+  ],
+  "2027-03-30": [
+   "dessert",
+   "letter-b",
+   "nuclear",
+   "named-after",
+   "computers"
+  ],
+  "2027-03-31": [
+   "toys",
+   "letter-s",
+   "frozen-aisle",
+   "pro-sports",
+   "health-care"
+  ],
+  "2027-04-01": [
+   "shipping",
+   "gas-station",
+   "pizza-night",
+   "meat-dairy",
+   "movies"
   ]
  },
  "note": "Written by scripts/schedule.py. Days already listed never change; extend appends."

@@ -1,8 +1,8 @@
 {
   "bucket": "stockpile-data",
-  "key": "prices/prices-a99a56ec7398.tar.gz",
-  "sha256": "a99a56ec7398fe68dc82164840deb3f98a0b486a65e16b0e0cc62ab93f479b93",
-  "bytes": 62283452,
+  "key": "prices/prices-ecfe0638a32b.tar.gz",
+  "sha256": "ecfe0638a32b51e3cbb7a902d35746544a64282fa2ba3df6edb81cbad279110d",
+  "bytes": 62180775,
   "tickers": 1473,
-  "through": "2026-12-23"
+  "through": "2026-12-31"
 }
